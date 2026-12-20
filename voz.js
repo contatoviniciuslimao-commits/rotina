@@ -340,5 +340,30 @@ const Voz = (() => {
     }
     return { itens: itens.slice(0, 20) };
   }
-  return { entender, dividir, nomear, pedir, parecido };
+
+  // ---------- registro do dia: o que a pessoa contou, com as notas que ela disse ----------
+  const SENTE = { felicidade: 'felicidade|feliz', tristeza: 'tristeza|triste', ansiedade: 'ansiedade|ansios[oa]', raiva: 'raiva' }, SENTIR = Object.values(SENTE).join('|');
+  const NOTA = '(10|\\d|zero|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)(?: de (?:10|dez))?(?!\\d|[.,:]\\d|\\s*(?:%|h\\b|horas?|vezes|dias?|min|anos?|meses|semanas?|coisas?|pessoas?|e mei[oa]|(?:para|pra|a|ou|ate) (?:\\d|zero|um\\b|dois|tres|quatro|cinco|seis|sete|oito|nove|dez))|\\s+pouc)';
+  const NOTAS = new RegExp(`\\b(?:(${SENTIR})(?:\\s*[:=,]\\s*|\\s+)(?:(?:esta|ta|foi|e|em|de|no|nota|nivel|ficou|hoje|agora|uns|umas|quase|mais ou menos) )*${NOTA}(?![a-z])|${NOTA} (?:de|em|na|no|para|pra) (${SENTIR})\\b)`, 'g');
+  /** Só marca o número que foi dito; "estou triste" não vira nota. Devolve { notas, emCasa, texto }, com o texto sem a lista de notas. */
+  function registro(texto) {
+    const t = texto.normalize('NFC'), p = plano(t), notas = {}, achados = [];
+    for (const m of p.matchAll(NOTAS)) {
+      const nome = m[1] || m[4], n = m[2] || m[3], k = Object.keys(SENTE).find((x) => new RegExp(`^(?:${SENTE[x]})$`).test(nome));
+      notas[k] = n === 'zero' ? 0 : num(n); achados.push([m.index, m.index + m[0].length]);
+    }
+    // Notas ditas em lista saem do texto, porque já estão nas escalas. Nota no meio de uma frase fica.
+    const LIGA = /^[\s,.;]*(?:(?:e|com|de|minha|a)\s+)*$/, grupos = [];
+    for (const [a, b] of achados) { const g = grupos.at(-1); if (g && LIGA.test(p.slice(g.b, a))) { g.b = b; g.n++; } else grupos.push({ a, b, n: 1 }); }
+    let limpo = t;
+    for (const g of grupos.reverse()) if (g.n > 1 || (/(?:^|[.,;!?\n])\s*(?:(?:minha|a|e|com) )*$/.test(p.slice(0, g.a)) && /^\s*(?:$|[.,;!?\n])/.test(p.slice(g.b)))) {
+      const antes = limpo.slice(0, g.a).replace(/[\s,;]*(?:(?:^|\s)(?:e|com|minha|a|de))*\s*$/i, ''), depois = limpo.slice(g.b).replace(/^[\s,.;]*(?:e\s+)?/i, '');
+      limpo = antes && depois ? `${antes}${/[.!?]$/.test(antes) ? '' : '.'} ${depois.replace(/^./, (c) => c.toUpperCase())}` : antes || depois.replace(/^./, (c) => c.toUpperCase());
+    }
+    const emCasa = /(?<!nao )\b(?:(?:vou|quero|devo) dormir|durmo) (?:fora|na casa d)/.test(p) ? 'fora'
+      : /\b(?:volto|vou voltar) (?:(?:para|pra) casa )?(?:ainda )?hoje\b|\bainda (?:volto|vou voltar)\b|\bnao (?:estou|to|cheguei) em casa(?: ainda)?,? (?:mas|e) (?:eu )?(?:ja )?(?:volto|vou voltar|chego)\b/.test(p) ? 'volto'
+      : /(?<!\b(?:nao|quando|se|quando eu|se eu|ainda nao) )\b(?:estou|to|cheguei) (?:aqui )?em casa\b/.test(p) ? 'sim' : '';
+    return { notas, emCasa, texto: limpo.trim().replace(/^./, (c) => c.toUpperCase()) };
+  }
+  return { entender, dividir, nomear, pedir, parecido, registro };
 })();

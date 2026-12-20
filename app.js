@@ -989,9 +989,11 @@ function desenharFolha() {
   if (f.tipo === 'registro') {
     const escala = ([k, t]) => `<fieldset><legend>${t}</legend><div class="escala">${Array.from({ length: 11 }, (_, n) => `<label><input type="radio" name="${k}" value="${n}"${Regras.notaDe(f, k) === n ? ' checked' : ''}>${n}</label>`).join('')}</div></fieldset>`;
     folha.innerHTML = `<form data-f="salvar-registro">${cabeca(MOMENTO[f.momento][0])}
+      ${botaoFalar()}
+      <label class="rotulo">${MOMENTO[f.momento][1]}<textarea class="campo" id="fala" name="texto" rows="3" maxlength="1500" placeholder="Fale ou escreva do seu jeito">${esc(f.texto)}</textarea></label>
+      <p class="legenda" id="fala-aviso" role="status">Para marcar as escalas, diga o número: "felicidade 7, ansiedade 4".</p>
       ${f.momento === 'noite' ? `<fieldset><legend>Você está em casa?</legend><div class="fichas">${Object.entries(EM_CASA).map(([k, t]) => `<label class="ficha"><input type="radio" name="emCasa" value="${k}"${f.emCasa === k ? ' checked' : ''}>${t}</label>`).join('')}</div></fieldset>` : ''}
       <p class="legenda">De 0 (nada) a 10 (o máximo)</p>${Object.entries(Regras.MEDIDAS).map(escala).join('')}
-      <label class="rotulo">${MOMENTO[f.momento][1]}<textarea class="campo" name="texto" rows="3" maxlength="1500" placeholder="Escreva do seu jeito">${esc(f.texto)}</textarea></label>
       <div class="rodape"><p class="erro" id="f-erro" role="alert"></p><button class="botao">Salvar</button></div></form>`;
     return;
   }
@@ -1145,11 +1147,12 @@ function criarLembretes(texto) {
 let escuta = null;
 const SEM_VOZ = 'O microfone não abriu por aqui. Toque no texto e use o microfone do teclado: funciona igual.';
 const abrirFalar = () => abrirFolha(guardados.falar || { id: 'falar', tipo: 'falar', texto: '', itens: null }, !!guardados.falar);
+const botaoFalar = () => `<button type="button" class="botao microfone" data-a="ouvir" aria-pressed="${!!escuta}">${svg('voz')}<span>${escuta ? 'Ouvindo. Toque para parar' : 'Falar'}</span></button>`;
 function folhaFalar(f) {
   if (f.resposta) return `<form data-f="falar">${cabeca(esc(f.resposta.titulo))}${f.resposta.grupos.map(([t, l]) => `<div class="entendido">${t ? `<b>${esc(t)}</b>` : ''}<ul class="resposta">${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('') || `<p>${esc(f.resposta.vazio)}</p>`}
     <div class="rodape"><button type="button" class="botao" data-a="falarDeNovo">Pedir outra coisa</button></div></form>`;
   if (!f.itens) return `<form data-f="falar">${cabeca('O que você precisa?')}
-    <button type="button" class="botao microfone" data-a="ouvir" aria-pressed="${!!escuta}">${svg('voz')}<span>${escuta ? 'Ouvindo. Toque para parar' : 'Falar'}</span></button>
+    ${botaoFalar()}
     <label class="rotulo">Ou escreva do seu jeito<textarea class="campo" id="fala" name="texto" rows="4" maxlength="1000" placeholder="Ex.: banhei das 11 às 11:15. Comprar desodorante. O que falta hoje?">${esc(f.texto)}</textarea></label>
     <p class="legenda" id="fala-aviso" role="status">${esc(f.aviso || 'Crie, marque como feito, mude, apague ou pergunte. Pode ser tudo de uma vez.')}</p>
     <div class="rodape"><button class="botao">Continuar</button></div></form>`;
@@ -1167,6 +1170,18 @@ function entenderFala() {
   // Marcar e anotar valem na hora, com Desfazer. Mudar, apagar, criar e o que deixou dúvida passam pela conferência.
   if (l.every((x) => NA_HORA.includes(x.acao) && x.alvo && !x.futura && x.n !== 0)) { guardarRascunho('falar'); folha.close(); return executar(l, []); }
   f.aviso = ''; f.itens = l; desenharFolha(); folha.scrollTop = 0;
+}
+/** Registro do dia: marca as notas e o "em casa" que foram ditos. Pela voz, o que acabou de ser dito vale; no texto escrito, só preenche o que está em branco.
+ *  Devolve se marcou algo. Nada é salvo aqui: a pessoa confere e salva. */
+let textoLido = '';
+function entenderRegistro(falado, antes = '') {
+  lerFolha(); const f = rascunho, voz = falado !== undefined, r = Voz.registro(voz ? falado : f.texto), marcou = [];
+  for (const [k, t] of Object.entries(Regras.MEDIDAS)) if (k in r.notas && (voz || Regras.notaDe(f, k) === null)) { f.notas[k] = r.notas[k]; marcou.push(`${t} ${r.notas[k]}`); }
+  if (f.momento === 'noite' && r.emCasa && (voz || !f.emCasa)) { f.emCasa = r.emCasa; marcou.push({ sim: 'em casa', volto: 'volta hoje', fora: 'vai dormir fora' }[r.emCasa]); }
+  if (voz) f.texto = [antes, r.texto].filter(Boolean).join(/[.!?]$/.test(antes) ? ' ' : '. ').slice(0, 1500);
+  textoLido = f.texto;
+  if (voz || marcou.length) { desenharFolha(); folha.scrollTop = 0; $('#fala-aviso').textContent = marcou.length ? `Marquei: ${marcou.join(', ')}. Confira e salve.` : 'Anotado. Confira e salve. Para marcar as escalas, diga o número: "ansiedade 4".'; }
+  return marcou.length > 0;
 }
 /** Trocar o tipo na conferência acerta a repetição. */
 function trocarTipo(k) {
@@ -1318,9 +1333,10 @@ function pararEscuta(descarta) { if (!escuta) return; if (descarta) { const r = 
 function ouvir() {
   if (escuta) return pararEscuta();
   lerFolha(); const f = rascunho, Reconhece = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const dizer = (t) => { f.aviso = t; if (folha.open && rascunho === f && !f.itens) { $('#fala-aviso').textContent = t; } };
+  const diario = f.tipo === 'registro';
+  const dizer = (t) => { if (!diario) f.aviso = t; if (folha.open && rascunho === f && !f.itens) { $('#fala-aviso').textContent = t; } };
   if (!Reconhece) return dizer(SEM_VOZ);
-  const r = new Reconhece(), antes = f.texto.trim(); let relogio = 0, ouviu = false, motivo = '';
+  const r = new Reconhece(), antes = f.texto.trim(); let relogio = 0, ouviu = '', motivo = '';
   const botao = (t) => { const b = folha.querySelector('[data-a=ouvir]'); if (b) { b.setAttribute('aria-pressed', !!escuta); b.querySelector('span').textContent = t; } };
   const espera = (ms, t) => { clearTimeout(relogio); relogio = setTimeout(() => { motivo = t; pararEscuta(); setTimeout(() => { if (escuta?.r === r) { escuta.fim(); dizer(t || SEM_VOZ); } }, 1500); }, ms); };
   escuta = { r, fim() { clearTimeout(relogio); escuta = null; botao('Falar'); } };
@@ -1329,10 +1345,11 @@ function ouvir() {
   r.onresult = (e) => {
     if (escuta?.r !== r) return;
     const t = [...e.results].map((x) => x[0].transcript.trim()).join(' ').trim(); if (!t) return;
-    ouviu = true; f.texto = (antes ? antes + '. ' : '') + t; $('#fala').value = f.texto; espera(3000, '');
+    ouviu = t; f.texto = (antes ? antes + (/[.!?]$/.test(antes) ? ' ' : '. ') : '') + t; const c = $('#fala'); c.value = f.texto; c.scrollTop = c.scrollHeight;
+    espera(diario ? 7000 : 3000, ''); // contar o dia tem pausas maiores que fazer um pedido
   };
   r.onerror = (e) => { if (escuta?.r === r) motivo = e.error === 'no-speech' ? 'Não ouvi nada. Tente de novo.' : e.error === 'aborted' ? motivo : SEM_VOZ; };
-  r.onend = () => { if (escuta?.r !== r) return; escuta.fim(); if (ouviu) { if (folha.open && rascunho === f) entenderFala(); } else dizer(motivo || SEM_VOZ); };
+  r.onend = () => { if (escuta?.r !== r) return; escuta.fim(); if (ouviu) { if (folha.open && rascunho === f) diario ? entenderRegistro(ouviu, antes) : entenderFala(); } else dizer(motivo || SEM_VOZ); };
   botao('Abrindo o microfone'); espera(15000, SEM_VOZ);
   try { r.start(); } catch { escuta.fim(); dizer(SEM_VOZ); }
 }
@@ -1432,7 +1449,7 @@ const ACOES = {
   },
   descartar() { guardarRascunho('novo'); folha.close(); avisar('Rascunho descartado.'); },
   registrar(id) {
-    const k = 'd:' + dia + ':' + id, r = doDiario(dia).momentos?.[id];
+    const k = 'd:' + dia + ':' + id, r = doDiario(dia).momentos?.[id]; textoLido = r?.texto || '';
     abrirFolha(guardados[k] || { id: k, tipo: 'registro', data: dia, momento: id, notas: r?.notas || {}, texto: r?.texto || '', emCasa: id === 'noite' ? doDiario(dia).emCasa || '' : '' }, !!guardados[k]);
   },
   cinco(id) {
@@ -1685,7 +1702,8 @@ document.addEventListener('submit', async (e) => {
     guardarRascunho(id); gravar({ ...estado.ajustes, id: 'ajustes', tipo: 'ajustes', compromissos: { ...estado.ajustes.compromissos, [chave]: { onde, ...(onde === 'fora' ? { antes } : {}), ...(min ? { min } : {}), ...(fixo && h ? { fixo: { ...(velho?.dia === semana ? velho : { desde: hoje }), nome, dia: semana, h } } : {}) } } });
     folha.close(); avisar({ casa: 'Entendido: em casa, sem hora de sair.', fora: `Entendido: fora de casa, ${minutosTexto(antes)} para chegar.`, lembrete: 'Entendido: não ocupa o seu tempo.' }[onde]);
   } else if (qual === 'salvar-registro') {
-    lerFolha(); const r = rascunho;
+    pararEscuta(true); lerFolha(); if (rascunho.texto !== textoLido && entenderRegistro()) return; // marcou algo agora: mostra antes de salvar
+    const r = rascunho;
     if (!Object.keys(r.notas).length && !r.texto && !r.emCasa) { $('#f-erro').textContent = 'Marque ou escreva pelo menos uma coisa.'; return; }
     const d = doDiario(r.data);
     guardarRascunho(r.id); gravar({ ...d, ...(r.momento === 'noite' ? { emCasa: r.emCasa || '' } : {}), ...(Object.keys(r.notas).length || r.texto ? { momentos: { ...d.momentos, [r.momento]: { notas: r.notas, texto: r.texto, as: r.data === hoje ? horaAgora() : '' } } } : {}) });
