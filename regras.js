@@ -47,12 +47,13 @@ const Regras = (() => {
 
   /** Junta os registros soltos no formato que as telas e os lembretes usam. */
   function montar(registros) {
-    const e = { itens: [], metas: [], feitos: new Set(), ajustes: {}, marcas: [], metasFeitas: [], porId: new Map(), diario: new Map() };
+    const e = { itens: [], metas: [], feitos: new Set(), ajustes: {}, marcas: [], metasFeitas: [], porId: new Map(), diario: new Map(), copos: new Map() };
     for (const r of registros) {
       // Apagar um item ou uma meta não tira o XP já ganho.
       if (r.tipo === 'item') e.porId.set(r.id, r);
       else if (r.tipo === 'meta' && r.feita) e.metasFeitas.push(r);
       if (r.apagado) continue;
+      if (r.tipo === 'feito' && r.copos) e.copos.set(r.id, r.copos);
       if (r.tipo === 'item') e.itens.push(r);
       else if (r.tipo === 'meta') e.metas.push(r);
       else if (r.tipo === 'feito' && r.feito) { e.feitos.add(r.id); e.marcas.push(r); }
@@ -116,6 +117,7 @@ const Regras = (() => {
   const aposCheck = (e, i, data) => { const o = origemDe(e, i, data); return o ? daHora(marcadaAs(e, o, data), i.depois.min) : ''; };
   /** Palpite para o que ainda não tem hora: a rotina de que ele depende, o costume, o passo da lista do dia ou os últimos dias iguais. Só aparece na tela; não gera lembrete. */
   function horaPrevista(e, i, data, nivel = 0) {
+    if (coposDe(i)) return '';
     const certa = horaDe(e, i, data), o = origemDe(e, i, data);
     if (certa || nivel > 5) return certa;
     if (o && ocorre(o, data)) return feito(e, o, data) ? '' : daHora(horaPrevista(e, o, data, nivel + 1), i.depois.min);
@@ -147,6 +149,33 @@ const Regras = (() => {
 
   /** Não entra na conta do dia: o que foi dispensado e o opcional que não foi feito. O opcional feito conta e dá XP. */
   const naoConta = (e, i, data) => dispensado(e, i, data) || (!!i.opcional && !feito(e, i, data));
+
+  // ---------- água em copos: `copos` no registro do dia guarda a hora de cada um ----------
+  const COPO = 250; // ml
+  /** Quantos copos por dia. Vem do nome ("2 litros de água", "8 copos de água") ou da escolha em `copos`; 0 = não dividir. */
+  function coposDe(i) {
+    if (i.categoria !== 'rotina' || typeof i.copos === 'number') return i.categoria === 'rotina' ? i.copos : 0;
+    const n = semAcento(i.nome), q = /\bagua\b/.test(n) && n.match(/(\d+(?:[.,]\d+)?)\s*(l|litros?|ml|copos?)\b/);
+    if (!q) return 0;
+    const v = parseFloat(q[1].replace(',', '.')), c = Math.round(q[2][0] === 'c' ? v : q[2] === 'ml' ? v / COPO : (v * 1000) / COPO);
+    return c >= 2 ? Math.min(20, c) : 0;
+  }
+  const coposDoDia = (e, i, data) => e.copos.get(idFeito(i.id, data)) || [];
+  /** Os próximos lembretes de água do dia, em minutos. O intervalo sai do que falta beber e do tempo que resta, contado do último copo.
+   *  Para duas horas antes de dormir e pula o caminho do trabalho e os compromissos. */
+  function horasDaAgua(e, i, data) {
+    const tem = coposDoDia(e, i, data), r = coposDe(i) - tem.length;
+    if (r <= 0) return [];
+    const x = expediente(e, data), m = manhaDoDia(e, data), nt = e.ajustes[listaNoite(e, data)] || e.ajustes.noiteTrab, dorme = minutos((nt && nt.dorme) || '23:00');
+    const acorda = minutos((m && !m.fora && m.acorda) || (x ? x.sair || x.entra : '09:00')), fim = Math.min(1320, dorme + (dorme < 720 ? 1440 : 0) - 120);
+    const fora = compromissos(e, data).filter((c) => c.h).map((c) => [minutos(c.h), (c.f > c.h ? minutos(c.f) : minutos(c.h) + 60) + 5]);
+    if (x) fora.push(...[[x.sair, x.entra], [x.sai, x.chegaDe]].filter(([a, b]) => a && b > a).map((p) => p.map(minutos)));
+    fora.sort((a, b) => a[0] - b[0]);
+    const livre = (t) => fora.reduce((y, [a, b]) => (y >= a && y < b ? b : y), Math.round(t / 5) * 5), resta = (t) => fim - t - fora.reduce((y, [a, b]) => y + Math.max(0, Math.min(b, fim) - Math.max(a, t)), 0), passo = (t) => Math.min(150, Math.max(60, resta(t) / r));
+    const ultimo = tem.filter(eHora).sort().at(-1), l = [];
+    for (let t = livre(ultimo ? minutos(ultimo) + passo(minutos(ultimo)) : acorda + 30); t <= fim; t = livre(t + passo(t))) l.push(t);
+    return l;
+  }
 
   // ---------- manhã, tarde e noite ----------
   const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -772,10 +801,10 @@ const Regras = (() => {
   function sugestoes(e, hoje) {
     const ontem = somar(hoje, -1), fora = e.ajustes.dispensadas || {}, lista = [];
     const todos = repetidos(e).map((item) => ({ item, l: historico(e, item, ontem, 28), l14: historico(e, item, ontem, 14) }));
-    const ancora = todos.filter((x) => x.item.id !== DESENHO && x.l14.length >= 7 && taxa(x.l14) >= 0.8 && (x.item.hora || horaHabitual(e, x.item.id)))
+    const ancora = todos.filter((x) => x.item.id !== DESENHO && !coposDe(x.item) && x.l14.length >= 7 && taxa(x.l14) >= 0.8 && (x.item.hora || horaHabitual(e, x.item.id)))
       .sort((a, b) => taxa(b.l14) - taxa(a.l14))[0];
     for (const { item, l, l14 } of todos) {
-      if (item.opcional) continue;
+      if (item.opcional || coposDe(item)) continue;
       const r = taxa(l14), hab = horaHabitual(e, item.id), poe = (ordem, tipo, o) => lista.push({ ordem, tipo, item, id: tipo + ':' + item.id, taxa: r, vezes: l14.length, feitos: l14.filter((x) => x.ok).length, ...o });
       // Um dia da semana em que nunca acontece, enquanto nos outros vai bem.
       if (item.id !== DESENHO && (item.repete.cada || 1) === 1 && (item.repete.tipo === 'diaria' || (item.repete.tipo === 'semanal' && item.repete.dias.length > 1))) {
@@ -1006,6 +1035,10 @@ const Regras = (() => {
   const emTexto = (m) => (m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''));
   const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 
+  // Avisos curtos: um convite, sem cobrança. A frase muda a cada dia.
+  const FRASES = { rotina: ['Bora?', 'Começar já conta.', 'Um passo de cada vez.', 'Você consegue.'], tarefa: ['Bora resolver?', 'Uma coisa a menos hoje.', 'Um passo já ajuda.'],
+    comida: ['Pausa para comer.', 'Hora de se cuidar.', 'Coma com calma.'], agua: ['Um copo agora?', 'Seu corpo agradece.', 'Goles pequenos também contam.', 'Pausa para um copo.'] };
+  const frase = (q, n) => FRASES[q][n % FRASES[q].length];
   /** Lembretes com de < momento <= ate, em ordem. Item já feito não lembra. */
   function lembretes(e, de, ate) {
     const lista = [];
@@ -1015,57 +1048,65 @@ const Regras = (() => {
       const data = texto(n);
       for (const x of e.itens) {
         const i = noDia(e, x, data);
-        if (!i.hora || !i.lembrete || !ocorre(i, data) || feito(e, i, data) || dispensado(e, i, data)) continue;
+        if (!i.lembrete || !ocorre(i, data) || feito(e, i, data) || dispensado(e, i, data)) continue;
+        const copos = coposDe(i), bebidos = copos && coposDoDia(e, i, data).length;
+        if (copos) {
+          horasDaAgua(e, i, data).forEach((t, k) => por(n * 1440 + t, { id: i.id + ':' + data + ':' + t, titulo: 'Água: copo ' + (bebidos + 1) + ' de ' + copos,
+            corpo: !bebidos && !k ? 'Comece com um copo.' : copos - bebidos === 1 ? 'Só falta este!' : bebidos * 2 === copos && !k ? 'Metade já foi!' : frase('agua', n + bebidos + k) }));
+          continue;
+        }
+        if (!i.hora) continue;
         const antes = i.antes || 0;
         const seguidos = i.id === DESENHO ? sequencia(e, i, data) : 0;
         por(momento(data, i.hora) - antes, {
           id: i.id + ':' + data,
-          titulo: i.nome,
-          corpo: i.id === DESENHO ? (seguidos ? 'Sequência de ' + plural(seguidos, 'dia', 'dias') + '. ' : 'Cinco minutos já contam. ') + 'Hoje vale ' + xpDesenho(seguidos + 1) + ' XP.'
-            : antes ? 'Começa às ' + i.hora : aposCheck(e, x, data) === i.hora ? 'Já faz ' + emTexto(i.depois.min) + ' desde: ' + origemDe(e, x, data).nome + '.' : (i.categoria === 'rotina' ? 'Rotina das ' : 'Tarefa das ') + i.hora,
+          titulo: i.id === DESENHO ? 'Hora de desenhar' : i.nome,
+          corpo: i.id === DESENHO ? (seguidos ? plural(seguidos, 'dia já foi', 'dias seguidos') + '. Mais um hoje?' : 'Cinco minutos já contam.')
+            : antes ? 'Começa às ' + i.hora + '.' : ehRefeicao(i) ? (aposCheck(e, x, data) === i.hora ? 'Já faz ' + emTexto(i.depois.min) + '. ' : '') + frase('comida', n) : frase(i.categoria, n),
         });
       }
       const { manha, almoco, noite } = e.ajustes, falta = (m) => !((e.diario.get(data) || {}).momentos || {})[m];
       const abertos = doDia(e, data).filter((i) => !feito(e, i, data) && !naoConta(e, i, data)).length;
       const metas = metasDoDia(e, data), exp = expediente(e, data);
-      const dica = !temTrabalho(e) ? '' : !exp ? 'Hoje é ' + (feriado(e, data) && !feriado(e, data).facultativo ? 'feriado (' + feriado(e, data).nome + ')' : 'folga') + ': escolha uma coisa só para você. ' : (exp.chuvaIda >= CHUVA ? 'Chuva provável na ida (' + exp.chuvaIda + '%). ' : exp.chuvaVolta >= CHUVA ? 'Chuva provável na volta (' + exp.chuvaVolta + '%): leve guarda-chuva. ' : '') + (exp.sair ? 'Saia até ' + exp.sair + (exp.rota.nome ? ' (' + exp.rota.nome + ')' : '') + '. ' : '');
+      const saia = exp && exp.sair ? 'aia até ' + exp.sair + (exp.rota.nome ? ' (' + exp.rota.nome + ')' : '') + '.' : '';
+      const dica = !temTrabalho(e) ? '' : !exp ? 'Hoje é ' + (feriado(e, data) && !feriado(e, data).facultativo ? 'feriado (' + feriado(e, data).nome + ')' : 'folga') + '.'
+        : exp.chuvaIda >= CHUVA ? 'Chuva na ida' + (saia ? ': s' + saia : '.') : exp.chuvaVolta >= CHUVA ? 'Leve guarda-chuva' + (saia ? ' e s' + saia : '.') : saia && 'S' + saia;
       if (exp && exp.sair && (e.ajustes.saida || { ligado: true }).ligado && !(e.diario.get(data) || {}).saiu) {
         const mais = adianto(e, data);
-        por(momento(data, exp.sair) - 30 - mais, { id: 'sair1:' + data, titulo: 'Faltam ' + (30 + mais) + ' minutos para sair', corpo: 'Vá terminando o que está fazendo e separe suas coisas.' });
-        por(momento(data, exp.sair) - 10 - mais, { id: 'sair2:' + data, titulo: 'Hora de ir', corpo: 'Saia até ' + exp.sair + (exp.rota.nome ? ' (' + exp.rota.nome + ')' : '') + '. O resto pode esperar.' });
+        por(momento(data, exp.sair) - 30 - mais, { id: 'sair1:' + data, titulo: 'Saída em ' + (30 + mais) + ' min', corpo: 'Vá terminando e separe suas coisas.' });
+        por(momento(data, exp.sair) - 10 - mais, { id: 'sair2:' + data, titulo: 'Hora de ir', corpo: 'S' + saia });
       }
       const seq = manhaDoDia(e, data);
       if (seq && !seq.fora && !seq.feitos) {
         const prox = seq.passos[tema(seq.passos[0]) === 'sono' ? 1 : 0];
-        por(momento(data, seq.acorda), { id: 'acordar:' + data, titulo: 'Hora de levantar', corpo: ((prox ? 'Comece por: ' + prox.nome + '. ' : '') + (seq.comp && seq.comp.sair === seq.comp.h ? 'Compromisso às ' + seq.comp.h + '.' : seq.limite ? 'Saia até ' + seq.limite + '.' : 'Sem pressa: hoje é folga.')) });
+        por(momento(data, seq.acorda), { id: 'acordar:' + data, titulo: 'Bom dia! Hora de levantar', corpo: (seq.comp && seq.comp.sair === seq.comp.h ? 'Compromisso às ' + seq.comp.h + '. ' : '') + (prox ? 'Comece por: ' + prox.nome + '.' : 'Um passo de cada vez.') });
       }
       // A hora de deitar vale nas noites de trabalho e também na véspera de um dia de trabalho com manhã montada.
       const nt = temNoite(e, data) ? e.ajustes[listaNoite(e, data)] : e.ajustes.noiteTrab, cedo = nt && trabalha(e, somar(data, 1)) && temManha(e, somar(data, 1));
       if (nt && data >= nt.desde && (temNoite(e, data) || cedo) && emCasa(e, data) !== 'fora') {
-        por(momento(data, nt.dorme) + (minutos(nt.dorme) < 720 ? 1440 : 0) - 15, { id: 'deitar:' + data, titulo: 'Hora de ir deitar', corpo: 'Luz apagada às ' + nt.dorme + (cedo ? ', para levantar às ' + e.ajustes.manhaTrab.acorda : '') + '. O que faltou pode ficar para amanhã.' });
+        por(momento(data, nt.dorme) + (minutos(nt.dorme) < 720 ? 1440 : 0) - 15, { id: 'deitar:' + data, titulo: 'Hora de descansar', corpo: 'Luz apagada às ' + nt.dorme + '. Amanhã continua.' });
       }
       if (manha && manha.ligado) {
         por(momento(data, horaManha(e, data)), {
           id: 'manha:' + data,
-          titulo: metas.length ? 'Seu dia está pronto' : 'Quais são as metas de hoje?',
-          corpo: dica + resumoAgenda(e, data) + (falta('manha') ? 'Registre como você acordou. ' : '') + (abertos ? 'Você tem ' + plural(abertos, 'item', 'itens') + ' na rotina e nas tarefas.' : 'Nada marcado na rotina nem nas tarefas.'),
+          titulo: metas.length ? 'Bom dia! Seu dia está pronto' : 'Bom dia! Qual é a meta de hoje?',
+          corpo: [dica, resumoAgenda(e, data).trim(), falta('manha') ? 'Como você acordou?' : 'Um passo de cada vez.'].filter(Boolean).slice(0, 2).join(' '),
         });
       }
       if (almoco && almoco.ligado && falta('tarde')) {
-        por(momento(data, almoco.hora), { id: 'almoco:' + data, titulo: 'Registro da tarde', corpo: 'Como você está se sentindo agora?' });
+        por(momento(data, almoco.hora), { id: 'almoco:' + data, titulo: 'Pausa de um minuto', corpo: 'Como você está agora?' });
       }
       if (noite && noite.ligado) {
         const faltam = metas.filter((m) => !m.feita).length;
-        if (!(faltam + abertos) && falta('noite')) por(momento(data, horaNoite(e, data)), { id: 'noite:' + data, titulo: 'Como foi o dia?', corpo: 'Tudo feito por hoje. Conte como foi e se você está em casa.' });
+        if (!(faltam + abertos) && falta('noite')) por(momento(data, horaNoite(e, data)), { id: 'noite:' + data, titulo: 'Como foi o dia?', corpo: 'Tudo feito hoje! Conte se você está em casa.' });
         if (faltam + abertos) {
           const desenho = doDia(e, data).find((i) => i.id === DESENHO), semDesenho = desenho && !feito(e, desenho, data);
-          const seguidos = semDesenho ? sequencia(e, desenho, data) : 0, perda = perdaDoDia(e, data);
+          const seguidos = semDesenho ? sequencia(e, desenho, data) : 0;
           por(momento(data, horaNoite(e, data)), {
             id: 'noite:' + data,
-            titulo: semDesenho ? 'Falta desenhar' : 'Como foi o dia?',
-            corpo: (semDesenho ? (seguidos ? 'Cinco minutos já mantêm sua sequência de ' + plural(seguidos, 'dia', 'dias') + '.' : 'Cinco minutos já contam.')
-              : [faltam && plural(faltam, 'meta', 'metas'), abertos && plural(abertos, 'item', 'itens')].filter(Boolean).join(' e ') + ' em aberto.')
-              + (perda ? ' Ainda dá para evitar perder ' + perda + ' XP.' : '') + (falta('noite') ? ' Conte também como foi o seu dia e se você está em casa.' : ''),
+            titulo: semDesenho ? 'Ainda dá para desenhar' : 'Como foi o dia?',
+            corpo: semDesenho ? (seguidos ? 'Cinco minutos mantêm ' + (seguidos === 1 ? 'sua sequência.' : 'seus ' + seguidos + ' dias.') : 'Cinco minutos já contam.') + (falta('noite') ? ' Depois, conte como foi o dia.' : '')
+              : falta('noite') ? 'Conte rapidinho e diga se está em casa.' : 'Ainda dá tempo de uma coisa pequena.',
           });
         }
       }
@@ -1080,5 +1121,5 @@ const Regras = (() => {
   }
 
   return { num, texto, somar, diaSemana, ultimoDia, momento, idFeito, ocorre, montar, feito, proximaOcorrencia,
-    atrasada, sequencia, doDia, metasDoDia, temTrabalho, trabalha, sairAs, linkAgenda, linksAgenda, MAX_AGENDAS, nomeAgenda, lerAgenda, compromissos, interpretar, chaveDe, feriado, lerFeriados, CHUVA, usaClima, urlClima, lerClima, rotaDoDia, expediente, ocupado, saidas, adianto, horaManha, horaNoite, horaNaLista, horaDe, horaBase, horaPlano, horaAprendida, origemDaHora, marcadaAs, segueChecks, emCasa, precisaCasa, dispensado, naoConta, horaPrevista, origemDe, ehRefeicao, noPeriodo, periodoDaHora, periodoPeloNome, refeicoes, contaManha, tolerancia, manhaDoDia, contaNoite, noiteDoDia, passoLigado, citaRotina, sono, temposReais, horaHabitual, chance, previsao, relatorio, procrastinacao, MOMENTOS, MEDIDAS, notaDe, notasTexto, sugestoes, precisaDeApoio, aSeguir, progresso, DESENHO, XP, PERDA, xpDesenho, perdaDoDia, jogo, ANIMAR, personagem, dentesDoDia, tema, TEMAS, lembretes, proximoLembrete };
+    atrasada, sequencia, doDia, metasDoDia, temTrabalho, trabalha, sairAs, linkAgenda, linksAgenda, MAX_AGENDAS, nomeAgenda, lerAgenda, compromissos, interpretar, chaveDe, feriado, lerFeriados, CHUVA, usaClima, urlClima, lerClima, rotaDoDia, expediente, ocupado, saidas, adianto, horaManha, horaNoite, horaNaLista, horaDe, horaBase, horaPlano, horaAprendida, origemDaHora, marcadaAs, segueChecks, emCasa, precisaCasa, dispensado, naoConta, horaPrevista, origemDe, ehRefeicao, coposDe, coposDoDia, horasDaAgua, COPO, noPeriodo, periodoDaHora, periodoPeloNome, refeicoes, contaManha, tolerancia, manhaDoDia, contaNoite, noiteDoDia, passoLigado, citaRotina, sono, temposReais, horaHabitual, chance, previsao, relatorio, procrastinacao, MOMENTOS, MEDIDAS, notaDe, notasTexto, sugestoes, precisaDeApoio, aSeguir, progresso, DESENHO, XP, PERDA, xpDesenho, perdaDoDia, jogo, ANIMAR, personagem, dentesDoDia, tema, TEMAS, lembretes, proximoLembrete };
 })();
