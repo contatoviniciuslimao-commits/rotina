@@ -1,5 +1,5 @@
 /* Identidade do Limão Design: papel com grade, preto, verde-limão, títulos condensados e cartões arredondados. */
-:root { color-scheme: light dark; --preto: #171817; --papel: #f3f3ed; --limao: #d4f542;
+:root { color-scheme: light dark; --preto: #171817; --papel: #f3f3ed; --limao: #d4f542; --urgente: #d2350f;
   --fundo: light-dark(#f3f3ed, #171817); --grade: light-dark(#e3e4dc, #252724); --tinta: light-dark(#171817, #f3f3ed);
   --carta: light-dark(#e8e9e1, #252724); --carta2: light-dark(#edede6, #2b2d29); --campo: light-dark(#fafaf6, #1d1e1c);
   --fraca: light-dark(#555751, #bfc1b9); --linha: light-dark(#b9bdb1, #4a4d46);
@@ -214,6 +214,9 @@ textarea.campo { height: auto; padding: 10px 12px; resize: none; line-height: 1.
 .bloco.contorno { background: var(--fundo); box-shadow: inset 0 0 0 1.5px var(--tinta); --carta: var(--bloco); --carta2: var(--bloco); }
 .bloco .tipo-dia:last-child { margin-bottom: 0; } .bloco > .legenda { margin: 0 4px 8px; }
 .bloco.contorno:not(:has(h2)) { padding-top: 10px; }
+/* Laranja é só do que passou do prazo */
+.bloco.urgente { color-scheme: dark; background: var(--urgente); color: #fff; --tinta: #fff; --fraca: #fff; --acao: #fff; --sobre-acao: var(--urgente); --item: #a92808; --carta: #a92808; --carta2: #a92808; }
+.urgente h2 strong { font: 700 26px/1 var(--numero); } .urgente .linha { color: #fff; } .urgente .tarde { background: none; color: #ffe1d8; padding: 0; }
 .bloco.limonada { background: var(--limao); color: var(--preto); }
 .bloco h2, .simples h2 { display: flex; justify-content: space-between; align-items: end; margin: 24px 0 8px; }
 .bloco > :is(h2, .periodo):first-child { margin-top: 0; } .dia > .painel { margin-inline: -6px; } @media (min-width: 672px) { .dia > .painel { margin-inline: auto; } } .bloco h2, .bloco .periodo { padding-inline: 4px; }
@@ -228,7 +231,7 @@ h2 span { font: 500 14px/1.4 var(--texto); text-transform: none; color: var(--fr
 .linha .abrir { flex: 1; text-align: left; min-height: 44px; padding: 8px 0; }
 .linha b { display: block; font: 700 16px/1.2 var(--destaque); overflow-wrap: anywhere; }
 .linha small { display: block; font-size: 13px; line-height: 1.35; color: var(--fraca); margin-top: 1px; }
-.tarde { background: var(--limao); color: var(--preto); font-weight: 500; border-radius: 6px; padding: 1px 7px; }
+.tarde { background: var(--urgente); color: #fff; font-weight: 500; border-radius: 6px; padding: 1px 7px; }
 .linha.feita b { text-decoration: line-through; color: var(--fraca); }
 .linha .hora { font: 700 16px/1 var(--destaque); padding-left: 10px; }
 .linha.feita .hora { color: var(--fraca); }

@@ -713,8 +713,8 @@ function telaHoje() {
       ${metas.length < 3 ? `<form class="meta" data-f="meta"><input id="meta-nova" name="texto" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="Nova meta" placeholder="${metas.length ? 'Mais uma meta' : 'O que precisa sair hoje?'}"><button class="ok">Adicionar</button></form>` : ''}
       ${sobra ? `<button type="button" class="trazer" data-a="trazer" data-id="${esc(sobra.id)}">Ficou de ontem: <b>${esc(sobra.texto)}</b>. Trazer para hoje</button>` : ''}
     </div></div>
-    <div class="bloco inverso">${atrasos.length ? `<h2>Atrasadas</h2>${carta(atrasos.map(([i, d]) => linha(i, d, { atraso: d })))}` : ''}
-    <h2>Tarefas${tarefas.length ? conta(tarefas, dia) : ''}</h2>
+    ${atrasos.length ? `<div class="bloco urgente"><h2>Atrasadas<strong aria-label="${atrasos.length} ${atrasos.length === 1 ? 'atrasada' : 'atrasadas'}">${atrasos.length}</strong></h2>${carta(atrasos.map(([i, d]) => linha(i, d, { atraso: d })))}</div>` : ''}
+    <div class="bloco inverso"><h2>Tarefas${tarefas.length ? conta(tarefas, dia) : ''}</h2>
     ${faltam.length ? carta(faltam.map((i) => linha(i, dia, { ajusta: true }))) : ''}${feitas('tarefas', tarefas.filter(ok), dia)}
     ${tarefas.length ? '' : `<div class="carta"><p class="vazio">Nenhuma tarefa para este dia.<button type="button" data-a="novo" data-id="tarefa">Adicionar tarefa</button></p></div>`}</div>
     <div class="bloco">${meusRegistros()}${noTrabalho ? '' : cartaoDia()}${fecharDia()}</div>
