@@ -17,8 +17,9 @@ const Regras = (() => {
   /** O item cai neste dia? */
   function ocorre(item, data) {
     const r = item.repete;
+    if (item.emEspera) return false;
     if (r.tipo === 'nunca') return item.data === data;
-    if (data < item.inicio || (item.fim && data > item.fim)) return false;
+    if (data < item.inicio || (item.fim && data > item.fim) || (item.pausas || []).some((p) => data >= p.de && data <= p.ate)) return false;
     const cada = Math.max(1, r.cada || 1);
     if (r.tipo === 'diaria') return (num(data) - num(item.inicio)) % cada === 0;
     if (r.tipo === 'semanal') {
@@ -47,19 +48,27 @@ const Regras = (() => {
 
   /** Junta os registros soltos no formato que as telas e os lembretes usam. */
   function montar(registros) {
-    const e = { itens: [], metas: [], feitos: new Set(), ajustes: {}, marcas: [], metasFeitas: [], porId: new Map(), diario: new Map(), copos: new Map() };
+    const e = { itens: [], metas: [], feitos: new Set(), ajustes: {}, marcas: [], metasFeitas: [], porId: new Map(), diario: new Map(), copos: new Map(), paginas: new Map() };
     for (const r of registros) {
       // Apagar um item ou uma meta não tira o XP já ganho.
       if (r.tipo === 'item') e.porId.set(r.id, r);
       else if (r.tipo === 'meta' && r.feita) e.metasFeitas.push(r);
       if (r.apagado) continue;
       if (r.tipo === 'feito' && r.copos) e.copos.set(r.id, r.copos);
+      if (r.tipo === 'feito' && r.paginas) e.paginas.set(r.id, r.paginas);
       if (r.tipo === 'item') e.itens.push(r);
       else if (r.tipo === 'meta') e.metas.push(r);
       else if (r.tipo === 'feito' && r.feito) { e.feitos.add(r.id); e.marcas.push(r); }
       else if (r.tipo === 'ajustes') e.ajustes = r;
       else if (r.tipo === 'diario') e.diario.set(r.data, { ...r, ...resumoDoDia(r) });
     }
+    // `espera` = id de uma tarefa sem repetição: até ela ser feita, o item não cai em dia nenhum. Depois, a conta começa no dia em que ela foi feita.
+    e.itens = e.itens.map((i) => {
+      const o = i.espera && i.repete.tipo !== 'nunca' && e.porId.get(i.espera);
+      if (!o || o.apagado) return i;
+      const m = e.marcas.find((r) => r.id === idFeito(o.id, o.data)), em = m && (m.em || m.data);
+      return m ? (em > i.inicio ? { ...i, inicio: em } : i) : { ...i, emEspera: o.nome };
+    });
     return e;
   }
 
@@ -98,15 +107,19 @@ const Regras = (() => {
   }
 
   /** Hora que a pessoa escolheu: `horaTrab`, quando existe, vale nos dias de trabalho. */
-  const horaBase = (e, i, data) => (trabalha(e, data) && i.horaTrab) || i.hora || '';
-  /** Hora planejada e de onde ela veio: 'hoje' (mudada só naquele dia), 'lista' (sábado e domingo), 'costume' (os checks) ou 'base'. */
-  function horaPlano(e, i, data) {
+  const horaBase = (e, i, data) => { const x = original(e, i); return (trabalha(e, data) && x.horaTrab) || x.hora || ''; };
+  /** `doDia` devolve cópias com a hora do dia; aqui volta o item como a pessoa escreveu, com o horário ideal. */
+  const original = (e, i) => (i.noDia && e.porId.get(i.id)) || i;
+  /** Hora planejada e de onde ela veio: 'hoje' (mudada só naquele dia), 'lista' (sábado e domingo), 'costume' (a caminho do ideal), 'habito' (sem hora escolhida, vale a de costume) ou 'base' (o ideal). */
+  function horaPlano(e, x, data) {
+    const i = original(e, x);
     const soHoje = ((e.diario.get(data) || {}).horas || {})[i.id], base = horaBase(e, i, data);
     if (soHoje) return [soHoje, 'hoje'];
     const lista = base && !trabalha(e, data) ? horaNaLista(e, i, data) : '';
     if (lista) return [lista, 'lista'];
     const apos = aposCheck(e, i, data);
     if (apos) return [apos, 'depois'];
+    if (!base) { const c = horaCostume(e, i, data); return c ? [c, 'habito'] : ['', 'base']; }
     const h = horaAprendida(e, i, data);
     return h && h !== base ? [h, 'costume'] : [base, 'base'];
   }
@@ -130,7 +143,7 @@ const Regras = (() => {
   const origemDaHora = (e, i, data) => (empurradas(e, data).has(i.id) ? 'check' : horaPlano(e, i, data)[1]);
   const noDia = (e, i, data) => { const h = horaDe(e, i, data); return h === (i.hora || '') ? i : { ...i, hora: h, noDia: data }; };
   /** Itens do dia, já com o horário que vale nele. */
-  const doDia = (e, data) => e.itens.filter((i) => ocorre(i, data)).map((i) => noDia(e, i, data));
+  const doDia = (e, data) => e.itens.filter((i) => ocorre(i, data) && !naFolga(e, i, data)).map((i) => noDia(e, i, data));
   const metasDoDia = (e, data) => e.metas.filter((m) => m.data === data).sort((a, b) => a.criada - b.criada);
 
   // ---------- em casa ou fora: a resposta do registro da noite fica em `diario.emCasa` ('sim', 'volto' ou 'fora') ----------
@@ -139,6 +152,7 @@ const Regras = (() => {
   const precisaCasa = (i) => i.categoria === 'rotina' && (typeof i.soCasa === 'boolean' ? i.soCasa : tema(i) === 'casa');
   /** Fora de casa, o que era para a noite não conta. Dormindo fora, o que era para a manhã seguinte também não. */
   function dispensado(e, i, data) {
+    if (naFolga(e, i, data)) return true;
     if (!precisaCasa(i) || feito(e, i, data)) return false;
     const h = horaDe(e, i, data);
     if (['volto', 'fora'].includes(emCasa(e, data)) && (!h || h >= '18:00')) return true;
@@ -149,6 +163,16 @@ const Regras = (() => {
 
   /** Não entra na conta do dia: o que foi dispensado e o opcional que não foi feito. O opcional feito conta e dá XP. */
   const naoConta = (e, i, data) => dispensado(e, i, data) || (!!i.opcional && !feito(e, i, data));
+
+  /** `soTrab`: a rotina só existe nos dias de trabalho (ler no caminho). Na folga e no feriado ela some e não conta. */
+  const naFolga = (e, i, data) => !!i.soTrab && temTrabalho(e) && !trabalha(e, data) && !feito(e, i, data);
+
+  // ---------- leitura em páginas: a pessoa anota quantas leu em `paginas`, no registro do dia ----------
+  /** Páginas do nome ("Ler 20 páginas"): é o ideal. 0 = não é leitura em páginas. */
+  const paginasDe = (i) => (i.categoria === 'rotina' && +(semAcento(i.nome).match(/(\d+)\s*(paginas?|pags?)\b/) || [])[1]) || 0;
+  /** A partir de quantas o dia conta como feito. Sem `minimo`, vale o ideal. */
+  const minimoDe = (i) => Math.min(paginasDe(i), i.minimo || paginasDe(i));
+  const paginasDoDia = (e, i, data) => e.paginas.get(idFeito(i.id, data)) || 0;
 
   // ---------- água em copos: `copos` no registro do dia guarda a hora de cada um ----------
   const COPO = 250; // ml
@@ -224,7 +248,8 @@ const Regras = (() => {
   }
 
   // ---------- horários que seguem os checks: `fixa` desliga, e `horaEm`/`horaTrabEm` dizem desde quando vale a hora escolhida ----------
-  const segueChecks = (i) => i.categoria === 'rotina' && !i.fixa;
+  // A leitura em páginas é anotada depois, então a hora da anotação não diz quando a pessoa leu.
+  const segueChecks = (i) => i.categoria === 'rotina' && !i.fixa && !paginasDe(i);
   /** Hora em que o item foi marcado naquele dia, ou ''. */
   function marcadaAs(e, i, data) {
     if (!e.porMarca) e.porMarca = new Map(e.marcas.map((r) => [r.id, r.as]));
@@ -243,7 +268,20 @@ const Regras = (() => {
     if (!e.porDia) { e.porDia = new Map(); for (const x of e.marcas) if (eHora(x.as)) (e.porDia.get(x.data) || e.porDia.set(x.data, []).get(x.data)).push(minutos(x.as)); }
     return e.porDia.get(r.data).filter((m) => Math.abs(m - minutos(r.as)) <= 2).length >= 3;
   }
-  /** A hora de começar segundo os checks de antes de `data`, no mesmo tipo de dia. Muda quando dois seguidos caem fora da hora, perto um do outro. */
+  /** Sem hora escolhida: a hora de costume nos últimos dias do mesmo tipo, a partir de quatro checks parecidos. Esta gera lembrete. */
+  function horaCostume(e, i, data) {
+    if (i.hora || i.horaTrab || i.depois || !segueChecks(i) || coposDe(i) || (!trabalha(e, data) && horaNaLista(e, i, data))) return '';
+    const cache = e.aprendidas || (e.aprendidas = new Map()), chave = [i.id, data, 'costume'].join('|');
+    if (cache.has(chave)) return cache.get(chave);
+    const l = e.marcas.filter((r) => r.item === i.id && eHora(r.as) && r.data < data && r.data >= somar(data, -28) && trabalha(e, r.data) === trabalha(e, data) && !deUmaVez(e, r)).sort((a, b) => (a.data < b.data ? 1 : -1)).slice(0, 8).map((r) => minutos(r.as));
+    const m = l.length >= 4 ? mediana(l) : 0, h = m && mediana(l.map((x) => Math.abs(x - m))) <= 45 ? emHora(Math.max(0, Math.round((m - duracao(e, i)) / 5) * 5)) : '';
+    cache.set(chave, h);
+    return h;
+  }
+  const PASSO_IDEAL = 10, VEZES_IDEAL = 3;
+  /** A hora de começar, entre o real e o ideal. O ideal é a hora que a pessoa escolheu, e ela nunca muda sozinha.
+   *  Dois checks seguidos fora da hora, perto um do outro: o plano vai para a hora real.
+   *  Três seguidos dentro do plano, com ele ainda mais tarde que o ideal: anda dez minutos na direção do ideal. */
   function horaAprendida(e, i, data) {
     const base = horaBase(e, i, data);
     if (!base || !segueChecks(i)) return '';
@@ -251,11 +289,16 @@ const Regras = (() => {
     if (cache.has(chave)) return cache.get(chave);
     const trab = trabalha(e, data), desde = (trab && i.horaTrab ? i.horaTrabEm : i.horaEm) || '', dura = duracao(e, i);
     const l = e.marcas.filter((r) => r.item === i.id && eHora(r.as) && r.data < data && r.data > desde && trabalha(e, r.data) === trab && (trab || !horaNaLista(e, i, r.data)) && !deUmaVez(e, r)).sort((a, b) => (a.data < b.data ? -1 : 1));
-    let h = minutos(base), fora = [];
+    const ideal = minutos(base);
+    let h = ideal, fora = [], certos = 0;
     for (const r of l) {
       const c = minutos(r.as);
-      if (c >= h - 20 && c <= h + dura + 15) { fora = []; continue; }
-      fora = [...fora.slice(-1), c];
+      if (c >= h - 20 && c <= h + dura + 15) {
+        fora = []; certos = c - dura <= h + 5 ? certos + 1 : 0;
+        if (h > ideal && certos >= VEZES_IDEAL) { h = Math.max(ideal, h - PASSO_IDEAL); certos = 0; }
+        continue;
+      }
+      certos = 0; fora = [...fora.slice(-1), c];
       if (fora.length === 2 && Math.abs(fora[0] - fora[1]) <= 60) { h = Math.min(1435, Math.max(0, Math.round((media(fora) - dura) / 5) * 5)); fora = []; }
     }
     cache.set(chave, emHora(h));
@@ -722,7 +765,7 @@ const Regras = (() => {
 
   /** O dia provável: itens em ordem de horário, com a chance de cada um. */
   function previsao(e, data, hoje) {
-    return doDia(e, data).map((i) => ({ item: i, hora: i.hora || horaHabitual(e, i.id, data), habitual: !i.hora, chance: i.repete.tipo === 'nunca' ? null : chance(e, i, data, hoje) }))
+    return doDia(e, data).map((i) => ({ item: i, hora: i.hora || horaHabitual(e, i.id, data), habitual: !horaBase(e, i, data), chance: i.repete.tipo === 'nunca' ? null : chance(e, i, data, hoje) }))
       .sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
   }
 
@@ -833,13 +876,19 @@ const Regras = (() => {
           if (livre !== h) poe(0, 'encaixe', { antes: h, ida, mudanca: { horaTrab: livre } });
         }
       }
-      if (l14.length >= 5 && r < 0.4) {
+      // Com uma versão menor em uso, só contam os dias desde que ela começou.
+      const pags = paginasDe(item), min = minimoDe(item), desde = pags ? item.minimoEm : item.menor && item.menor.desde;
+      const lm = desde ? l.filter((x) => x.data >= desde) : l, caiu = lm.length >= 3 && !taxa(lm.slice(-3));
+      if (item.menor && lm.length >= 5 && taxa(lm.slice(-5)) === 1) poe(1, 'voltar', { mudanca: { menor: null } });
+      if (pags && min < pags && lm.length >= 5 && taxa(lm.slice(-5)) === 1) poe(1, 'subir', { min, mudanca: { minimo: Math.min(pags, min + 2), minimoEm: hoje } });
+      if (caiu || (!desde && l14.length >= 5 && r < 0.4)) {
         const h = ancora && (ancora.item.hora || horaHabitual(e, ancora.item.id));
         if (ancora && !hab && !item.horaTrab && ancora.item.id !== item.id && h !== item.hora && (item.id === DESENHO || !item.hora)) poe(2, 'ancora', { ancora: ancora.item, mudanca: { hora: h, lembrete: true, antes: 0 } });
-        else if (item.id !== DESENHO) poe(2, 'menor', {});
+        else if (pags && min > 2) poe(2, 'baixar', { caiu, min, mudanca: { minimo: Math.ceil(min / 2), minimoEm: hoje } });
+        else if (item.id !== DESENHO) poe(2, 'menor', { caiu });
       }
-      if (hab && !item.depois && !item.horaTrab && !(item.hora && segueChecks(item)) && (!item.hora || Math.abs(minutos(hab) - minutos(item.hora)) >= 60)) poe(3, 'hora', { hora: hab, mudanca: { hora: hab, lembrete: true, antes: 0 } });
-      if (l14.length >= 10 && r >= 0.9) poe(4, 'avancar', {});
+      if (hab && !pags && !item.depois && !item.horaTrab && !segueChecks(item) && (!item.hora || Math.abs(minutos(hab) - minutos(item.hora)) >= 60)) poe(3, 'hora', { hora: hab, mudanca: { hora: hab, lembrete: true, antes: 0 } });
+      if (!item.menor && min === pags && l14.length >= 10 && r >= 0.9) poe(4, 'avancar', {});
     }
     const usados = new Set();
     return lista.filter((s) => !(fora[s.id] && num(hoje) - num(fora[s.id]) < 14)).sort((a, b) => a.ordem - b.ordem || a.taxa - b.taxa)
@@ -1062,7 +1111,7 @@ const Regras = (() => {
           id: i.id + ':' + data,
           titulo: i.id === DESENHO ? 'Hora de desenhar' : i.nome,
           corpo: i.id === DESENHO ? (seguidos ? plural(seguidos, 'dia já foi', 'dias seguidos') + '. Mais um hoje?' : 'Cinco minutos já contam.')
-            : antes ? 'Começa às ' + i.hora + '.' : ehRefeicao(i) ? (aposCheck(e, x, data) === i.hora ? 'Já faz ' + emTexto(i.depois.min) + '. ' : '') + frase('comida', n) : frase(i.categoria, n),
+            : antes ? 'Começa às ' + i.hora + '.' : i.menor ? 'Por enquanto: ' + i.menor.texto + '.' : paginasDe(i) ? minimoDe(i) + ' páginas já contam.' : ehRefeicao(i) ? (aposCheck(e, x, data) === i.hora ? 'Já faz ' + emTexto(i.depois.min) + '. ' : '') + frase('comida', n) : frase(i.categoria, n),
         });
       }
       const { manha, almoco, noite } = e.ajustes, falta = (m) => !((e.diario.get(data) || {}).momentos || {})[m];
@@ -1121,5 +1170,5 @@ const Regras = (() => {
   }
 
   return { num, texto, somar, diaSemana, ultimoDia, momento, idFeito, ocorre, montar, feito, proximaOcorrencia,
-    atrasada, sequencia, doDia, metasDoDia, temTrabalho, trabalha, sairAs, linkAgenda, linksAgenda, MAX_AGENDAS, nomeAgenda, lerAgenda, compromissos, interpretar, chaveDe, feriado, lerFeriados, CHUVA, usaClima, urlClima, lerClima, rotaDoDia, expediente, ocupado, saidas, adianto, horaManha, horaNoite, horaNaLista, horaDe, horaBase, horaPlano, horaAprendida, origemDaHora, marcadaAs, segueChecks, emCasa, precisaCasa, dispensado, naoConta, horaPrevista, origemDe, ehRefeicao, coposDe, coposDoDia, horasDaAgua, COPO, noPeriodo, periodoDaHora, periodoPeloNome, refeicoes, contaManha, tolerancia, manhaDoDia, contaNoite, noiteDoDia, passoLigado, citaRotina, sono, temposReais, horaHabitual, chance, previsao, relatorio, procrastinacao, MOMENTOS, MEDIDAS, notaDe, notasTexto, sugestoes, precisaDeApoio, aSeguir, progresso, DESENHO, XP, PERDA, xpDesenho, perdaDoDia, jogo, ANIMAR, personagem, dentesDoDia, tema, TEMAS, lembretes, proximoLembrete };
+    atrasada, sequencia, doDia, metasDoDia, temTrabalho, trabalha, sairAs, linkAgenda, linksAgenda, MAX_AGENDAS, nomeAgenda, lerAgenda, compromissos, interpretar, chaveDe, feriado, lerFeriados, CHUVA, usaClima, urlClima, lerClima, rotaDoDia, expediente, ocupado, saidas, adianto, horaManha, horaNoite, horaNaLista, horaDe, horaBase, horaPlano, horaAprendida, horaCostume, origemDaHora, marcadaAs, segueChecks, emCasa, precisaCasa, dispensado, naoConta, horaPrevista, origemDe, ehRefeicao, coposDe, coposDoDia, horasDaAgua, paginasDe, minimoDe, paginasDoDia, COPO, noPeriodo, periodoDaHora, periodoPeloNome, refeicoes, contaManha, tolerancia, manhaDoDia, contaNoite, noiteDoDia, passoLigado, citaRotina, sono, temposReais, horaHabitual, chance, previsao, relatorio, procrastinacao, MOMENTOS, MEDIDAS, notaDe, notasTexto, sugestoes, precisaDeApoio, aSeguir, progresso, DESENHO, XP, PERDA, xpDesenho, perdaDoDia, jogo, ANIMAR, personagem, dentesDoDia, tema, TEMAS, lembretes, proximoLembrete };
 })();

@@ -187,6 +187,7 @@ h1.longo { font-size: 36px; }
 .semanas button { width: 44px; height: 44px; display: grid; place-items: center; } .semanas button:disabled { opacity: .3; }
 .simples > .nota { font-size: 13px; color: var(--fraca); margin: 8px 0; }
 .simples > .rodape-rel { margin-top: 24px; }
+.proposta { margin-top: 8px; }
 .sugestao small { display: block; font-size: 13px; font-weight: 500; color: var(--fraca); margin-bottom: 4px; }
 .linha .barra { height: 5px; margin-top: 7px; }
 textarea.campo { height: auto; padding: 10px 12px; resize: none; line-height: 1.4; }
