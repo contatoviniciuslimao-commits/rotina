@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f3f3ed" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171817" media="(prefers-color-scheme: dark)">
+  <title>Rotina</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rotina">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main id="tela"></main>
+  <nav id="abas" aria-label="Seções"></nav>
+  <button id="novo" type="button" aria-label="Adicionar rotina ou tarefa"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <dialog id="folha" aria-labelledby="folha-titulo"></dialog>
+  <div id="aviso" role="status" aria-live="polite"></div>
+  <script src="config.js"></script>
+  <script src="regras.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
