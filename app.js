@@ -223,12 +223,16 @@ addEventListener('focusout', () => setTimeout(() => redesenhar && desenhar(true)
 const marca = (acao, id, on, nome, data = '') =>
   `<button type="button" class="marca" role="checkbox" aria-checked="${on}" aria-label="${esc(nome)}" data-a="${acao}" data-id="${esc(id)}" data-dia="${data}"><i>${svg('ok')}</i></button>`;
 
+/** [1, 3, 5] → "seg, qua e sex" */
+const diasDe = (l = []) => [...l].sort().map((x) => CURTOS[x]).join(', ').replace(/, ([^,]*)$/, ' e $1') || 'nenhum dia';
+/** ", com bônus ter e qui" ou '' */
+const diasBonus = (i) => { const l = (i.bonus || []).filter((x) => !(i.obriga || []).includes(x)); return l.length ? `, com bônus ${diasDe(l)}` : ''; };
 function repeticao(i) {
   if (i.emEspera) return `${repeticao({ ...i, emEspera: '' })}. Espera: ${esc(i.emEspera)}`;
   const r = i.repete, n = r.cada || 1;
   if (r.tipo === 'nunca') return i.data ? '' : 'Sem data';
   if (i.soTrab && r.tipo === 'diaria' && n === 1) return 'Nos dias de trabalho';
-  if (r.tipo === 'diaria') return n === 1 ? 'Todo dia' : `A cada ${n} dias`;
+  if (r.tipo === 'diaria') return n === 1 ? (i.opcional === 'folga' ? 'Todo dia, opcional nas folgas' : i.opcional === 'dias' ? `Obrigatória: ${diasDe(i.obriga)}. Opcional nos outros dias${diasBonus(i)}` : 'Todo dia') : `A cada ${n} dias`;
   if (r.tipo === 'mensal') return `Todo dia ${r.dia} do mês`;
   const d = [...r.dias].sort(), s = d.join('');
   const nome = s === '0123456' ? 'Todo dia' : s === '12345' ? 'Segunda a sexta' : s === '06' ? 'Fim de semana' : d.length === 1 ? (d[0] % 6 ? 'Toda ' : 'Todo ') + DIAS[d[0]] : d.map((x) => CURTOS[x]).join(', ');
@@ -272,8 +276,8 @@ function linha(i, data, { atraso, detalhe, ajusta, perdida } = {}) {
   if (ajusta && data && Regras.paginasDe(i)) return linhaPaginas(i, data, perdida);
   const ok = Regras.feito(estado, i, data), origem = ajusta && !ok && ORIGEM[Regras.origemDaHora(estado, i, data)], era = origem && Regras.horaBase(estado, i, data);
   const de = ajusta && !ok && i.depois && !['hoje', 'lista'].includes(Regras.origemDaHora(estado, i, data)) && Regras.origemDe(estado, i, data);
-  const normal = de && data <= hoje && !Regras.feito(estado, de, data) && Regras.noPeriodo(estado, de, data, hoje, horaAgora()).perdida ? `Sem o check de: ${esc(de.nome)}` : de ? `${minutosTexto(i.depois.min)} depois de: ${esc(de.nome)}` : ajusta && !ok && !i.hora && data >= hoje && Regras.horaPrevista(estado, i, data) ? 'Previsão do app' : detalhe ?? repeticao(i);
-  const sub = atraso ? 'Era para ' + quando(atraso) : perdida ? (Regras.ehRefeicao(i) ? 'Refeição não feita' : 'Não feita') : data && Regras.dispensado(estado, i, data) ? 'Só em casa. Desta vez não conta' : i.menor && !ok ? `Por enquanto: ${esc(i.menor.texto)}` : origem ? `${era && era !== i.hora ? `Ideal ${era}, ` : ''}${origem === ORIGEM.hoje && dia === hoje ? 'só hoje' : origem === ORIGEM.costume && era > i.hora ? 'pelos seus checks' : origem}`.replace(/^./, (c) => c.toUpperCase()) : (i.opcional && ajusta ? 'Opcional. ' : '') + normal;
+  const normal = de && data <= hoje && !Regras.feito(estado, de, data) && Regras.noPeriodo(estado, de, data, hoje, horaAgora()).perdida ? `Sem o check de: ${esc(de.nome)}` : de ? `${minutosTexto(i.depois.min)} depois de: ${esc(de.nome)}` : ajusta && !ok && !i.hora && data >= hoje && Regras.horaPrevista(estado, i, data) ? 'Previsão do app' : ajusta && data && Regras.origemDaHora(estado, i, data) === 'fixo' ? 'Horário fixo, com o treino da manhã' : ajusta && data && Regras.emParte(i) && Regras.opcionalEm(estado, i, data) ? (Regras.temBonus(i, data) ? `Bônus de ${Regras.XP.bonus} XP${ok ? '' : ' se fizer'}` : 'Quando der') : detalhe ?? repeticao(i);
+  const sub = atraso ? 'Era para ' + quando(atraso) : perdida ? (Regras.ehRefeicao(i) ? 'Refeição não feita' : 'Não feita') : data && Regras.dispensado(estado, i, data) ? 'Só em casa. Desta vez não conta' : i.menor && !ok ? `Por enquanto: ${esc(i.menor.texto)}` : origem ? `${era && era !== i.hora ? `Ideal ${era}, ` : ''}${origem === ORIGEM.hoje && dia === hoje ? 'só hoje' : origem === ORIGEM.costume && era > i.hora ? 'pelos seus checks' : origem}`.replace(/^./, (c) => c.toUpperCase()) : (ajusta && data && Regras.opcionalEm(estado, i, data) ? 'Opcional. ' : '') + normal;
   const r = ok && dados.registros[Regras.idFeito(i.id, data)], durou = r && eHora(r.ini) && eHora(r.as) ? `Das ${r.ini} às ${r.as}` : '';
   return `<div class="linha${ok ? ' feita' : ''}">${marca('feito', i.id, ok, 'Concluir ' + i.nome, data || '')}
     <button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b>${durou || sub ? `<small><span${(atraso || perdida) && !durou ? ' class="tarde"' : ''}>${durou || sub}</span></small>` : ''}</button>
@@ -659,7 +663,7 @@ function telaNivel() {
     <h2>Evolução</h2><div class="carta caixa">${Object.entries(AREAS).map(([k, t]) => `<div class="area"><b>${t}</b><span>${j.areas[k]} XP</span><i class="barra" style="--p:${(j.areas[k] / maior) * 100}%"></i></div>`).join('')}</div>
     <h2>Últimos dias</h2>${carta(ultimos.map((d) => { const q = quando(d.data); return `<div class="linha extrato"><b>${q[0].toUpperCase() + q.slice(1)}</b>${d.perda ? `<span class="perda">−${d.perda}</span>` : ''}<span class="hora">+${d.ganho}</span></div>`; }))}
     <h2>Regras</h2><div class="carta caixa regras">
-      <p><b>Você ganha</b>Desenhar: ${X.desenho} XP, e mais ${X.passo} por dia seguido, até ${Regras.xpDesenho(99)}. Meta: ${X.meta}. Tarefa: ${X.tarefa}, ou ${X.tarde} se atrasar. Rotina: ${X.rotina}. Dia completo: mais ${X.completo}.</p>
+      <p><b>Você ganha</b>Desenhar: ${X.desenho} XP, e mais ${X.passo} por dia seguido, até ${Regras.xpDesenho(99)}. Meta: ${X.meta}. Tarefa: ${X.tarefa}, ou ${X.tarde} se atrasar. Rotina: ${X.rotina}, e mais ${X.bonus} nos dias de bônus. Dia completo: mais ${X.completo}.</p>
       <p><b>Você perde</b>Dia sem desenhar: ${P.desenho} XP, e a sequência volta a zero. Rotina, tarefa ou meta que ficou para trás: ${P.item} cada.</p>
       <p><b>O limite</b>Um dia ruim tira no máximo ${P.teto} XP. Nível conquistado nunca se perde, e o recorde fica guardado.</p></div></section>`;
 }
@@ -706,7 +710,7 @@ function telaHoje() {
     const aqui = rotina.filter((i) => onde.get(i.id).em === p), abertas = aqui.filter((i) => !ok(i) && !naLista(i, p)), dele = (i) => onde.get(i.id).de, meus = dentes.filter((x) => dentesEm(x) === p);
     const grupos = [['', abertas.filter((i) => dele(i) === null), meus.filter(([q]) => p === 2 || q !== 'manha' || p === 0)],
       ...[0, 1].map((q) => ['Ficou ' + PERIODOS[q][1], abertas.filter((i) => dele(i) === q), q === 0 && p === 1 ? meus.filter(([x]) => x === 'manha') : []])].filter(([, a, b]) => a.length + b.length);
-    const saiu = rotina.some((i) => dele(i) === p), n = abertas.filter((i) => !i.opcional && !onde.get(i.id).perdida).length + meus.filter(([, x]) => !x.marca).length + abertosNaLista[p].length;
+    const saiu = rotina.some((i) => dele(i) === p), n = abertas.filter((i) => !Regras.opcionalEm(estado, i, dia) && !onde.get(i.id).perdida).length + meus.filter(([, x]) => !x.marca).length + abertosNaLista[p].length;
     return { grupos, feitas: aqui.filter(ok), saiu, n, perdidas: abertas.filter((i) => onde.get(i.id).perdida).length, juntas: aqui.filter((i) => !ok(i) && naLista(i, p)) };
   }), atual = abas[sel];
   const cartao = sel === 0 ? cartaoManha() : sel === 2 ? cartaoNoite() : '', cartaoVivo = sel === 0 ? viva.manha : sel === 2 && viva.noite;
@@ -885,7 +889,7 @@ function guardarRascunho(chave, f) {
 function fecharFolha() {
   pararEscuta(true);
   const f = rascunho, chave = f.id || 'novo';
-  if (['hora', 'minutos', 'menor', 'paginas'].includes(f.tipo)) return folha.close(); // ajuste rápido: fechar é desistir, sem rascunho
+  if (['hora', 'minutos', 'menor', 'paginas'].includes(f.tipo) || f.troca !== undefined) return folha.close(); // ajuste rápido: fechar é desistir, sem rascunho
   lerFolha(); folha.close();
   if (!(f.nome || f.texto || f.pensamento || f.alternativa || f.rotas || f.passos || f.emCasa || Object.keys(f.notas || {}).length) || JSON.stringify(f) === inicial) { if (retomado) guardarRascunho(chave); return; }
   guardarRascunho(chave, structuredClone(f));
@@ -1027,7 +1031,7 @@ function desenharFolha() {
   const outras = rot ? estado.itens.filter((x) => x.categoria === 'rotina' && x.id !== f.id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) : [];
   c.depois = outras.length ? `<div class="par"><label class="rotulo">Lembrar depois de<select class="campo" id="f-depois" name="depois">${opcoes([['', 'Nenhuma'], ...outras.map((x) => [esc(x.id), esc(x.nome)])], f.depois?.de || '')}</select></label>
     <label class="rotulo" id="f-depois-tempo"${f.depois ? '' : ' hidden'}>Quanto tempo depois<select class="campo" name="depoisMin">${opcoes([15, 30, 60, 90, 120, 150, 180, 240, 300, 360].map((n) => [n, minutosTexto(n)]), f.depois?.min || 180)}</select></label></div>` : '';
-  c.opcional = rot && f.id !== Regras.DESENHO ? `<label class="chave"><span>Opcional<small>Se não fizer, não tira XP nem mexe no personagem</small></span><input type="checkbox" role="switch" name="opcional"${f.opcional ? ' checked' : ''}></label>` : '';
+  c.opcional = rot && f.id !== Regras.DESENHO ? `<div class="obriga"><label class="rotulo">Opcional<select class="campo" id="f-opcional" name="opcional">${opcoes([['', 'Não, conta sempre'], ['dias', 'Só conta em alguns dias'], ['folga', 'Opcional nas folgas'], ['sim', 'Sempre opcional']], f.opcional === true ? 'sim' : f.opcional || '')}</select></label>${f.opcional === 'dias' ? `<p class="legenda">Obrigatória em</p><div class="dias" role="group" aria-label="Dias em que é obrigatória">${LETRAS.map((l, k) => `<button type="button" id="do-${k}" data-a="diaObriga" data-id="${k}" aria-label="${DIAS[k]}" aria-pressed="${(f.obriga || []).includes(k)}">${l}</button>`).join('')}</div><p class="legenda">Bônus de ${Regras.XP.bonus} XP se fizer em</p><div class="dias" role="group" aria-label="Dias com bônus">${LETRAS.map((l, k) => `<button type="button" id="db-${k}" data-a="diaBonus" data-id="${k}" aria-label="${DIAS[k]}" aria-pressed="${Regras.temBonus(f, Regras.somar('2026-12-20', k))}"${(f.obriga || []).includes(k) ? ' disabled' : ''}>${l}</button>`).join('')}</div>` : ''}<p class="legenda">Quando é opcional, não fazer não tira XP nem mexe no personagem.</p></div>` : '';
   c.passa = rot && f.id !== Regras.DESENHO ? `<label class="rotulo">Se não fizer no período<select class="campo" name="passa">${opcoes([['', 'Automático: refeição não passa'], ['sim', 'Passa para o próximo'], ['nao', 'Não passa, conta como não feita']], f.passa === undefined ? '' : f.passa ? 'sim' : 'nao')}</select></label>` : '';
   c.copos = rot && (Regras.coposDe(f) || f.copos !== undefined || Regras.tema(f) === 'agua') ? `<label class="rotulo">Dividir em copos de ${Regras.COPO} ml<select class="campo" name="copos">${opcoes([['', 'Automático, pelo nome'], [0, 'Não dividir'], ...[4, 5, 6, 7, 8, 9, 10, 12].map((n) => [n, `${n} copos, ${String((n * Regras.COPO) / 1000).replace('.', ',')} L`])], f.copos ?? '')}</select></label>` : '';
   c.minimo = rot && Regras.paginasDe(f) ? `<label class="rotulo">Mínimo de páginas por dia<input class="campo" type="number" inputmode="numeric" name="minimo" min="1" max="${Regras.paginasDe(f)}" value="${Regras.minimoDe(f)}"></label>` : '';
@@ -1064,7 +1068,7 @@ function lerFolha() {
   const d = new FormData(folha.querySelector('form')), f = rascunho;
   if (f.tipo === 'falar') {
     if (d.has('texto')) f.texto = d.get('texto');
-    if (f.itens) f.itens = f.itens.map((x, k) => (x.acao ? { ...x, alvo: d.get('v-alvo-' + k) ?? x.alvo, hora: d.get('v-hora-' + k)?.slice(0, 5) ?? x.hora, data: d.get('v-data-' + k) ?? x.data, ate: d.get('v-ate-' + k) ?? x.ate, vale: d.get('v-vale-' + k) ?? x.vale, n: d.has('v-n-' + k) ? Math.min(999, Math.max(0, Math.round(+d.get('v-n-' + k)) || 0)) : x.n, periodo: d.has('v-per-' + k) ? +d.get('v-per-' + k) : x.periodo } : { ...x, nome: d.get('v-nome-' + k).trim(), tipo: d.get('v-tipo-' + k), hora: (d.get('v-hora-' + k) ?? x.hora).slice(0, 5), data: d.get('v-data-' + k) ?? x.data, periodo: d.has('v-per-' + k) ? (d.get('v-per-' + k) === '' ? undefined : +d.get('v-per-' + k)) : x.periodo }));
+    if (f.itens) f.itens = f.itens.map((x, k) => (x.acao ? { ...x, alvo: d.get('v-alvo-' + k) ?? x.alvo, hora: d.get('v-hora-' + k)?.slice(0, 5) ?? x.hora, data: d.get('v-data-' + k) ?? x.data, ate: d.get('v-ate-' + k) ?? x.ate, vale: d.get('v-vale-' + k) ?? x.vale, n: d.has('v-n-' + k) ? Math.min(999, Math.max(0, Math.round(+d.get('v-n-' + k)) || 0)) : x.n, periodo: d.has('v-per-' + k) ? +d.get('v-per-' + k) : x.periodo } : { ...x, nome: d.get('v-nome-' + k).trim(), tipo: d.get('v-tipo-' + k), hora: (d.get('v-hora-' + k) ?? x.hora).slice(0, 5), ...(d.has('v-fez-' + k) ? { feito: { ...x.feito, hora: d.get('v-fez-' + k).slice(0, 5), semHora: !d.get('v-fez-' + k) } } : {}), data: d.get('v-data-' + k) ?? x.data, periodo: d.has('v-per-' + k) ? (d.get('v-per-' + k) === '' ? undefined : +d.get('v-per-' + k)) : x.periodo }));
     return;
   }
   if (d.has('area')) f.area = d.get('area');
@@ -1073,7 +1077,8 @@ function lerFolha() {
   if (d.has('passa')) { if (d.get('passa')) f.passa = d.get('passa') === 'sim'; else delete f.passa; }
   if (d.has('depois')) { if (d.get('depois')) f.depois = { de: d.get('depois'), min: +d.get('depoisMin') || 180 }; else delete f.depois; }
   if (d.has('cuida')) {
-    if (d.has('opcional')) f.opcional = true; else delete f.opcional;
+    if (d.get('opcional')) f.opcional = d.get('opcional') === 'sim' || d.get('opcional'); else delete f.opcional;
+    if (f.opcional === 'dias') { f.obriga ??= [1, 3, 5]; f.bonus ??= []; } else { delete f.obriga; delete f.bonus; }
     if (folha.querySelector('[name=soTrab]')) { if (d.has('soTrab')) f.soTrab = true; else delete f.soTrab; }
     if (+d.get('minimo') > 0) f.minimo = Math.round(+d.get('minimo'));
     f.cuida = d.get('cuida');
@@ -1132,12 +1137,13 @@ function mostrarOnde(id) {
 }
 
 let relogioAviso = 0, desfazer = null;
-function avisar(t, volta, rotulo = 'Desfazer', hora = '') {
+/** `extra` = [ação, id, texto]: um segundo botão no aviso. */
+function avisar(t, volta, rotulo = 'Desfazer', extra = null) {
   desfazer = volta || null;
-  $('#aviso').classList.toggle('com-hora', !!hora);
-  $('#aviso').innerHTML = `<span>${esc(t)}</span>${hora ? `<button type="button" data-a="ajustarHora" data-id="${esc(hora)}">Fiz em outra hora</button>` : ''}${volta ? `<button type="button" data-a="desfazer">${rotulo}</button>` : '<span></span>'}`;
+  $('#aviso').classList.toggle('com-extra', !!extra);
+  $('#aviso').innerHTML = `<span>${esc(t)}</span>${extra ? `<button type="button" data-a="${extra[0]}" data-id="${esc(extra[1])}">${extra[2]}</button>` : ''}${volta ? `<button type="button" data-a="desfazer">${rotulo}</button>` : '<span></span>'}`;
   $('#aviso').classList.add('on');
-  clearTimeout(relogioAviso); relogioAviso = setTimeout(() => $('#aviso').classList.remove('on'), hora ? 9000 : volta ? 6000 : 3500);
+  clearTimeout(relogioAviso); relogioAviso = setTimeout(() => $('#aviso').classList.remove('on'), extra ? 9000 : volta ? 6000 : 3500);
 }
 
 // ---------- ações ----------
@@ -1163,21 +1169,22 @@ function folhaFalar(f) {
   if (!f.itens) return `<form data-f="falar">${cabeca('O que você precisa?')}
     ${botaoFalar()}
     <label class="rotulo">Ou escreva do seu jeito<textarea class="campo" id="fala" name="texto" rows="4" maxlength="1000" placeholder="Ex.: banhei das 11 às 11:15. Comprar desodorante. O que falta hoje?">${esc(f.texto)}</textarea></label>
-    <p class="legenda" id="fala-aviso" role="status">${esc(f.aviso || 'Crie, marque como feito, mude, apague ou pergunte. Pode ser tudo de uma vez.')}</p>
+    <p class="legenda" id="fala-aviso" role="status">${esc(f.aviso || 'Crie, marque como feito, mude, apague ou pergunte. Se você fez algo que ainda não existe, eu crio e marco.')}</p>
     <div class="rodape"><button class="botao">Continuar</button></div></form>`;
-  const campo = (k, x) => `<div class="par${x.tipo === 'rotina' ? '' : ' alta'}"><label class="rotulo">Tipo<select class="campo" name="v-tipo-${k}">${opcoes([...Object.entries(TIPOS), ['meta', 'Meta de hoje']], x.tipo)}</select></label>
-    ${x.tipo === 'rotina' ? `<label class="rotulo">Onde fica<select class="campo" name="v-per-${k}">${opcoes([...PERIODOS.map(([t], p) => [p, t]), ['', 'Livre']], x.periodo ?? '')}</select></label>` : x.tipo === 'meta' || x.repete.tipo !== 'nunca' ? '' : `<label class="rotulo">${x.tipo === 'lembrete' ? 'Avisar no dia' : 'Data'}<input class="campo" type="date" name="v-data-${k}" value="${x.data}"></label>`}
-    ${x.tipo === 'meta' ? '' : `<label class="rotulo">${x.tipo === 'rotina' ? 'Horário ideal' : 'Horário'}<input class="campo" type="time" name="v-hora-${k}" value="${x.hora}"></label>`}</div>`;
+  const campo = (k, x) => `<div class="par${x.tipo === 'rotina' ? '' : ' alta'}"><label class="rotulo">Tipo<select class="campo" name="v-tipo-${k}">${opcoes([...Object.entries(TIPOS).filter(([t]) => !x.feito || t !== 'lembrete'), ['meta', 'Meta de hoje']], x.tipo)}</select></label>
+    ${x.tipo === 'rotina' ? `<label class="rotulo">Onde fica<select class="campo" name="v-per-${k}">${opcoes([...PERIODOS.map(([t], p) => [p, t]), ['', 'Livre']], x.periodo ?? '')}</select></label>` : x.tipo === 'meta' || x.feito || x.repete.tipo !== 'nunca' ? '' : `<label class="rotulo">${x.tipo === 'lembrete' ? 'Avisar no dia' : 'Data'}<input class="campo" type="date" name="v-data-${k}" value="${x.data}"></label>`}
+    ${x.tipo === 'meta' || (x.feito && x.tipo !== 'rotina') ? '' : `<label class="rotulo">${x.tipo === 'rotina' ? 'Horário ideal' : 'Horário'}<input class="campo" type="time" name="v-hora-${k}" value="${x.hora}"></label>`}
+    ${x.feito && x.tipo !== 'meta' ? `<label class="rotulo">${x.feito.data === hoje ? 'Feito às' : `Feito ${quando(x.feito.data)}, às`}<input class="campo" type="time" name="v-fez-${k}" value="${x.feito.hora || (x.feito.data === hoje && !x.feito.semHora ? horaAgora() : '')}"></label>` : ''}</div>`;
   return `<form data-f="falar">${cabeca(f.itens.length === 1 ? 'Entendi assim' : `Entendi ${f.itens.length} coisas`)}
-    ${f.itens.map((x, k) => x.acao ? cartaoComando(x, k) : `<div class="entendido"><div class="nome"><input class="campo" name="v-nome-${k}" maxlength="120" required autocomplete="off" aria-label="Nome" value="${esc(x.nome)}"><button type="button" data-a="tirarFalado" data-id="${k}" aria-label="Tirar ${esc(x.nome)}">${svg('fechar')}</button></div>${campo(k, x)}${x.repete.tipo !== 'nunca' && x.tipo !== 'meta' ? `<p class="legenda">${repeticao(x)}</p>` : ''}</div>`).join('')}
-    <div class="rodape"><p class="erro" id="f-erro" role="alert"></p><div class="par"><button type="button" class="botao leve" data-a="falarDeNovo">Voltar</button><button class="botao">${f.itens.some((x) => x.acao) ? 'Confirmar' : f.itens.length === 1 ? 'Criar' : 'Criar ' + f.itens.length}</button></div></div></form>`;
+    ${f.itens.map((x, k) => x.acao ? cartaoComando(x, k) : `<div class="entendido"><div class="nome"><input class="campo" name="v-nome-${k}" maxlength="120" required autocomplete="off" aria-label="Nome" value="${esc(x.nome)}"><button type="button" data-a="tirarFalado" data-id="${k}" aria-label="Tirar ${esc(x.nome)}">${svg('fechar')}</button></div>${campo(k, x)}${x.repete.tipo !== 'nunca' && x.tipo !== 'meta' ? `<p class="legenda">${repeticao(x)}${x.tipo === 'rotina' && Regras.ehExercicio(x.nome) ? '. Obrigatória na segunda, quarta e sexta, na hora do treino da manhã. Opcional nos outros dias, com bônus na terça e na quinta' : ''}</p>` : ''}</div>`).join('')}
+    <div class="rodape"><p class="erro" id="f-erro" role="alert"></p><div class="par"><button type="button" class="botao leve" data-a="falarDeNovo">Voltar</button><button class="botao">${f.troca !== undefined ? 'Salvar' : f.itens.some((x) => x.acao) ? 'Confirmar' : f.itens.length === 1 ? 'Criar' : 'Criar ' + f.itens.length}</button></div></div></form>`;
 }
 function entenderFala() {
   const f = rascunho, { pergunta, itens: l = [] } = Voz.pedir(f.texto, hoje, horaAgora(), alvosDaVoz());
   if (pergunta) { f.resposta = responder(pergunta); f.texto = f.aviso = ''; desenharFolha(); folha.scrollTop = 0; return; }
   if (!l.length) { f.aviso = f.texto.trim() ? 'Não entendi. Tente algo como "comprar desodorante" ou "já tomei banho".' : 'Fale ou escreva o que você precisa.'; return desenharFolha(); }
-  // Marcar e anotar valem na hora, com Desfazer. Mudar, apagar, criar e o que deixou dúvida passam pela conferência.
-  if (l.every((x) => NA_HORA.includes(x.acao) && x.alvo && !x.futura && x.n !== 0)) { guardarRascunho('falar'); folha.close(); return executar(l, []); }
+  // Marcar, anotar e criar valem na hora, com Desfazer e Ajustar. Mudar, apagar e o que deixou dúvida passam pela conferência.
+  if (l.every((x) => (x.acao ? NA_HORA.includes(x.acao) && x.alvo && !x.futura && x.n !== 0 : x.claro)) && !erroDoPedido(l, f)) return fazerPedido(l, f);
   f.aviso = ''; f.itens = l; desenharFolha(); folha.scrollTop = 0;
 }
 /** Registro do dia: marca as notas e o "em casa" que foram ditos. Pela voz, o que acabou de ser dito vale; no texto escrito, só preenche o que está em branco.
@@ -1196,26 +1203,48 @@ function entenderRegistro(falado, antes = '') {
 function trocarTipo(k) {
   lerFolha(); const x = rascunho.itens[k];
   if (x.tipo === 'rotina') { if (x.repete.tipo === 'nunca') x.repete = { ...x.repete, tipo: 'diaria', cada: 1 }; x.periodo ??= x.hora ? Regras.periodoDaHora(x.hora) : periodoAberto(); }
-  else if (x.tipo === 'lembrete') x.repete = { ...x.repete, tipo: 'nunca' };
+  else if (x.tipo === 'lembrete' || x.feito) { x.repete = { ...x.repete, tipo: 'nunca' }; if (x.feito) x.data = x.feito.data; }
   desenharFolha(); folha.querySelector(`[name=v-tipo-${k}]`).focus();
 }
+/** O que impede o pedido, ou ''. Ao ajustar, as metas que ele já tinha criado não contam. */
+function erroDoPedido(itens, f) {
+  const l = itens.filter((x) => !x.acao), erro = itens.filter((x) => x.acao).map(erroDoComando).find(Boolean);
+  if (erro) return erro;
+  if (l.some((x) => x.feito && x.feito.data === hoje && x.feito.hora > horaAgora())) return 'Essa hora ainda não chegou.';
+  const metas = l.filter((x) => x.tipo === 'meta').length, livres = 3 - Regras.metasDoDia(estado, hoje).length + (f.troca || 0);
+  return metas <= livres ? '' : livres > 0 ? `Cabem só mais ${livres === 1 ? '1 meta' : livres + ' metas'} hoje.` : 'Você já tem 3 metas hoje. Troque o tipo ou tire esta.';
+}
 function criarFalados() {
-  const cmds = rascunho.itens.filter((x) => x.acao), l = rascunho.itens.filter((x) => !x.acao), erro = cmds.map(erroDoComando).find(Boolean);
+  // "Criar" escolhido na lista de um comando vira um item novo, já feito.
+  const itens = rascunho.itens.map((x) => (x.alvo === 'novo' ? { ...x.novo, feito: { ...x.novo.feito, hora: x.hora || '', ini: eHora(x.ini) && x.ini < x.hora ? x.ini : '' } } : x)), erro = erroDoPedido(itens, rascunho);
   if (erro) { $('#f-erro').textContent = erro; return; }
-  const metas = l.filter((x) => x.tipo === 'meta').length, livres = 3 - Regras.metasDoDia(estado, hoje).length;
-  if (metas > livres) { $('#f-erro').textContent = livres > 0 ? `Cabem só mais ${livres === 1 ? '1 meta' : livres + ' metas'} hoje.` : 'Você já tem 3 metas hoje. Troque o tipo ou tire esta.'; return; }
+  fazerPedido(itens, rascunho);
+}
+/** O último pedido que criou algo, para "Ajustar": os itens, o texto e como voltar atrás. */
+let ultimoPedido = null;
+/** O registro de que o item novo já foi feito. */
+function marcaDoNovo(i, { data, hora, ini, semHora }) {
+  const as = hora || (data === hoje && !semHora ? horaAgora() : ''), copos = Regras.coposDe(i), paginas = Regras.paginasDe(i);
+  return { id: Regras.idFeito(i.id, data), tipo: 'feito', item: i.id, data, feito: true, em: hoje, as, ini: eHora(ini) && ini < as ? ini : '', ...(copos ? { copos: Array(copos).fill(as) } : {}), ...(paginas ? { paginas } : {}) };
+}
+function fazerPedido(itens, f) {
+  const cmds = itens.filter((x) => x.acao), l = itens.filter((x) => !x.acao);
+  guardarRascunho('falar'); folha.close();
+  if (f.troca !== undefined) ultimoPedido?.volta?.(); // ajustar: sai o que tinha sido criado, entra o corrigido
+  ultimoPedido = null;
   const novos = l.map((x) => {
-    if (x.tipo === 'meta') return { id: novoId('m'), tipo: 'meta', data: hoje, texto: x.nome, feita: false, criada: Date.now() };
-    const i = { ...novoItem(x.tipo), id: novoId('i'), inicio: hoje, nome: x.nome, hora: x.hora, data: x.tipo === 'rotina' ? '' : x.data, repete: { ...x.repete } };
-    if (x.tipo === 'rotina') { if (x.periodo === undefined && !x.hora) delete i.periodo; else i.periodo = x.hora ? Regras.periodoDaHora(x.hora) : x.periodo; if (x.soTrab) i.soTrab = true; }
+    if (x.tipo === 'meta') return { id: novoId('m'), tipo: 'meta', data: hoje, texto: x.nome, feita: !!x.feito, criada: Date.now() };
+    const i = { ...novoItem(x.tipo), id: novoId('i'), inicio: x.feito && x.feito.data < hoje ? x.feito.data : hoje, nome: x.nome, hora: x.feito && x.tipo !== 'rotina' ? '' : x.hora, data: x.tipo === 'rotina' ? '' : x.data, repete: { ...x.repete } };
+    if (x.tipo === 'rotina') { if (x.periodo === undefined && !x.hora) delete i.periodo; else i.periodo = x.hora ? Regras.periodoDaHora(x.hora) : x.periodo; if (x.soTrab) i.soTrab = true; if (Regras.ehExercicio(x.nome)) Object.assign(i, { opcional: 'dias', obriga: [1, 3, 5], bonus: [2, 4], fixa: true }); }
     else if (x.tipo === 'tarefa' && x.hora && !x.data && x.repete.tipo === 'nunca') i.data = x.hora > horaAgora() ? hoje : Regras.somar(hoje, 1);
     return completarLembrete(i);
   });
-  guardarRascunho('falar'); folha.close();
-  if (cmds.length) return executar(cmds, novos);
-  const volta = gravar(...novos), semAviso = novos.some((i) => i.hora) && !(inscricao && dados.enviada), um = novos.length === 1 && novos[0].tipo === 'item';
+  const marcas = novos.flatMap((i, k) => (l[k].feito && i.tipo === 'item' ? [marcaDoNovo(i, l[k].feito)] : []));
+  const guarda = (volta) => { if (novos.length) ultimoPedido = { itens, texto: f.texto, volta, metas: novos.filter((i) => i.tipo === 'meta').length }; return volta; }, ajustar = novos.length ? ['ajustarPedido', '', 'Ajustar'] : null;
+  if (cmds.length || l.some((x) => x.feito)) return executar(cmds, novos, marcas, guarda, ajustar);
+  const volta = guarda(gravar(...novos)), semAviso = novos.some((i) => i.hora) && !(inscricao && dados.enviada), um = novos.length === 1 && novos[0].tipo === 'item';
   const onde = um ? mostrarOnde(novos[0].id) : novos.length === 1 ? 'Entrou nas metas de hoje.' : `${novos.length} itens criados.`;
-  avisar(onde + (semAviso ? ' Para receber o aviso, ligue as notificações em Ajustes.' : ''), volta);
+  avisar(onde + (semAviso ? ' Para receber o aviso, ligue as notificações em Ajustes.' : ''), volta, 'Desfazer', ajustar);
 }
 // ---------- comandos por voz: usam os mesmos registros do toque ----------
 const NA_HORA = ['feito', 'desfazer', 'paginas', 'copos', 'menosCopo', 'chegar'];
@@ -1239,8 +1268,8 @@ function cartaoComando(x, k) {
     x.hora && (!a || a.tipo === 'rotina') ? `<label class="rotulo">Vale para<select class="campo" name="v-vale-${k}">${opcoes([['hoje', 'Só hoje'], ['todo', 'Sempre'], ...(Regras.temTrabalho(estado) ? [['trab', 'Dias de trabalho'], ['folga', 'Folgas']] : [])], x.vale)}</select></label>` : ''].join('')
     : x.acao === 'pausar' ? campo('Até', 'ate', 'date', x.ate) : x.acao === 'paginas' ? campo('Quantas páginas', 'n', 'number', x.n || Regras.minimoDe(dados.registros[x.alvo] || {nome: '', categoria: ''}) || '') : x.acao === 'feito' && (x.hora || x.futura) ? campo('Terminou às', 'hora', 'time', x.futura ? horaAgora() : x.hora) : '';
   return `<div class="entendido"><div class="nome"><b>${NOME_ACAO[x.acao]}</b><button type="button" data-a="tirarFalado" data-id="${k}" aria-label="Tirar: ${NOME_ACAO[x.acao]}">${svg('fechar')}</button></div>
-    ${x.acao === 'chegar' ? '' : `<select class="campo" name="v-alvo-${k}" aria-label="O quê">${opcoes([...(x.alvo ? [] : [['', 'Escolha qual é']]), ...[...ordem, ...resto].map((y) => [esc(y.id), nome(y)])], x.alvo)}</select>`}
-    ${campos ? `<div class="par">${campos}</div>` : ''}${!x.alvo ? `<p class="legenda">${x.opcoes.length ? 'Achei mais de um parecido com' : 'Não achei'} "${esc(x.dito)}".</p>` : ''}</div>`;
+    ${x.acao === 'chegar' ? '' : `<select class="campo" name="v-alvo-${k}" aria-label="O quê">${opcoes([...(x.alvo ? [] : [['', 'Escolha qual é']]), ...(x.novo ? [['novo', `Criar: ${esc(x.novo.nome)}`]] : []), ...[...ordem, ...resto].map((y) => [esc(y.id), nome(y)])], x.alvo)}</select>`}
+    ${campos ? `<div class="par">${campos}</div>` : ''}${!x.alvo ? `<p class="legenda">${x.opcoes.length ? 'Achei mais de um parecido com' : 'Não achei'} "${esc(x.dito)}".${x.novo ? ' Escolha ou crie.' : ''}</p>` : ''}</div>`;
 }
 function erroDoComando(x) {
   if (x.acao === 'chegar') return '';
@@ -1309,12 +1338,15 @@ function montarComando(x, m, alvos) {
   return { frase: `"${nome}" às ${h}${vale === 'hoje' ? ', só hoje' : vale === 'trab' ? ' nos dias de trabalho' : vale === 'folga' ? ' nas folgas' : ''}` };
 }
 /** Faz os comandos e cria o que for novo em uma gravação só: um Desfazer volta tudo. */
-function executar(cmds, novos) {
-  const m = new Map(), alvos = alvosDaVoz(), l = cmds.map((x) => montarComando(x, m, alvos)), regs = [...m.values(), ...novos];
-  if (novos.length) l.push({ frase: novos.length === 1 ? `"${novos[0].nome || novos[0].texto}" criado` : `${novos.length} itens criados` });
+function executar(cmds, novos, marcas = [], guarda = (v) => v, ajustar = null) {
+  const m = new Map(), alvos = alvosDaVoz(), l = cmds.map((x) => montarComando(x, m, alvos)), regs = [...m.values(), ...novos, ...marcas];
+  /** "todo dia", ou, para o exercício, "seg, qua e sex, às 05:40; opcional nos outros dias". */
+  const comoRepete = (i) => { const d = Regras.emParte(i) && [1, 2, 3, 4, 5, 6, 7].map((k) => Regras.somar(hoje, k)).find((x) => Regras.trabalha(estado, x) && !Regras.opcionalEm(estado, i, x)), h = d && Regras.horaPrevista(estado, i, d); return i.opcional === 'dias' ? `${diasDe(i.obriga)}${h ? `, às ${h}` : ''}; opcional nos outros dias${diasBonus(i)}` : i.opcional === 'folga' ? `${h ? `${h} nos dias de trabalho, ` : ''}opcional nas folgas` : repeticao(i).toLowerCase(); };
+  const fez = (i) => { const r = marcas.find((x) => x.item === i.id), q = r && (r.ini ? `, das ${r.ini} às ${r.as}` : r.as ? `, às ${r.as}` : ''); return r ? (i.categoria === 'rotina' ? `"${i.nome}" entrou na rotina (${comoRepete(i)}) e já está feito${q}` : `Tarefa "${i.nome}" criada e feita${q}`) : `"${i.nome || i.texto}" criado${i.feita ? ' e feito' : ''}`; };
+  if (novos.length) l.push(...(novos.length === 1 ? [{ frase: fez(novos[0]) }] : [{ frase: `${novos.length} itens criados${marcas.length === novos.length ? ' e marcados' : ''}` }]));
   const frase = l.length > 3 ? `${l.filter((x) => !x.nada).length} coisas prontas.` : l.map((x) => x.frase + '.').join(' ');
   if (!regs.length) return avisar(frase);
-  comXp(() => gravar(...regs), (xp, volta) => avisar(`${frase} ${xp}`.trim(), volta));
+  comXp(() => guarda(gravar(...regs)), (xp, volta) => avisar(`${frase} ${xp}`.trim(), volta, 'Desfazer', ajustar));
 }
 /** A resposta de uma pergunta: { titulo, grupos: [[nome, linhas]], vazio }. */
 function responder({ sobre, data, periodo: per, id }) {
@@ -1434,7 +1466,7 @@ const ACOES = {
       // Some da lista ao concluir (atrasada ou aba Tarefas): oferece desfazer.
       const some = id !== Regras.DESENHO;
       const nova = on && prox && Regras.horaPlano(estado, i, prox)[0], mudou = (nova && nova !== antes ? mudouPara(nova, antes, Regras.horaBase(estado, i, prox)) : '') + (on && data === hoje ? seguintes(id) : '') + (on ? estado.itens.filter((x) => x.espera === id && x.repete.tipo !== 'nunca').map((x) => ` "${x.nome}" começa agora.`).join('') : '');
-      if (on && (xp || some)) avisar((some ? `"${i.nome}" concluída. ` : '') + xp + (xp && mudou && !xp.endsWith('!') ? '.' : '') + mudou, some ? volta : null, 'Desfazer', data === dia && !Regras.coposDe(i) && !Regras.paginasDe(i) ? id : '');
+      if (on && (xp || some)) avisar((some ? `"${i.nome}" concluída. ` : '') + xp + (xp && mudou && !xp.endsWith('!') ? '.' : '') + mudou, some ? volta : null, 'Desfazer', data === dia && !Regras.coposDe(i) && !Regras.paginasDe(i) ? ['ajustarHora', id, 'Fiz em outra hora'] : null);
     });
   },
   anotar(id, b) {
@@ -1451,6 +1483,7 @@ const ACOES = {
   },
   novo(id) { abrirNovo(id); },
   ouvir() { ouvir(); },
+  ajustarPedido() { $('#aviso').classList.remove('on'); const p = ultimoPedido; if (p) abrirFolha({ id: 'falar', tipo: 'falar', texto: p.texto, itens: p.itens, troca: p.metas }); },
   falarDeNovo() { rascunho.itens = null; delete rascunho.resposta; desenharFolha(); $('#fala').focus(); },
   tirarFalado(k) { lerFolha(); rascunho.itens.splice(+k, 1); if (!rascunho.itens.length) rascunho.itens = null; desenharFolha(); },
   quando(id) {
@@ -1592,6 +1625,8 @@ const ACOES = {
     desenharFolha();
   },
   ds(id) { lerFolha(); const r = rascunho.repete; r.dias = r.dias.includes(+id) ? r.dias.filter((x) => x !== +id) : [...r.dias, +id]; desenharFolha(); },
+  diaBonus(id) { lerFolha(); const f = rascunho; f.bonus = f.bonus.includes(+id) ? f.bonus.filter((x) => x !== +id) : [...f.bonus, +id].sort(); desenharFolha(); },
+  diaObriga(id) { lerFolha(); const f = rascunho; f.obriga = f.obriga.includes(+id) ? f.obriga.filter((x) => x !== +id) : [...f.obriga, +id].sort(); desenharFolha(); },
   apagar() {
     const volta = gravar({ ...dados.registros[rascunho.id], apagado: true }); guardarRascunho(rascunho.id); folha.close();
     avisar(rascunho.tipo === 'meta' ? 'Meta apagada.' : 'Apagado.', volta);
@@ -1630,7 +1665,7 @@ document.addEventListener('change', (e) => {
     if (t.type === 'time' && !t.value && !t.dataset.campo) { t.value = atual.hora; return; } // o de trabalho vazio volta para o automático
     gravar({ ...estado.ajustes, id: 'ajustes', tipo: 'ajustes', [k]: t.type === 'time' ? { ...atual, [t.dataset.campo || 'hora']: t.value.slice(0, 5) } : { ...atual, ligado: t.checked } });
   } else if (t.name === 'onde') $('#f-antes-comp').hidden = t.value !== 'fora';
-  else if (t.id === 'f-tipo') { lerFolha(); desenharFolha(); }
+  else if (t.id === 'f-tipo' || t.id === 'f-opcional') { lerFolha(); desenharFolha(); }
   if (t.id === 'f-hora' && t.value && $('#f-onde')) {
     // Só troca a marca: refazer a folha fecharia o seletor de hora do aparelho.
     const p = Regras.periodoDaHora(t.value); for (const b of folha.querySelectorAll('[data-a=quando]')) b.setAttribute('aria-pressed', b.dataset.id === String(p));

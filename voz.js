@@ -1,7 +1,8 @@
 // Entende um pedido falado ou escrito, em português, e devolve o que criar.
 // Roda inteiro no aparelho, só com regras: o texto não vai para nenhum serviço.
 // entender('tomar banho toda manhã às 6. Comprar desodorante e barbeador', hoje, agora)
-//   → [{ tipo: 'rotina' | 'tarefa' | 'lembrete' | 'meta', nome, data, hora, periodo, repete, soTrab }]
+//   → [{ tipo: 'rotina' | 'tarefa' | 'lembrete' | 'meta', nome, data, hora, periodo, repete, soTrab, claro, feito }]
+// `feito` = { data, hora, ini }: a pessoa contou que fez algo que ainda não existia, então cria e já marca.
 const Voz = (() => {
   // Uma letra vira uma letra: as posições no texto simples valem no texto original.
   const plano = (s) => Array.from(s, (c) => { const x = c.normalize('NFD')[0].toLowerCase(); return x.length === c.length ? x : c; }).join('');
@@ -136,7 +137,7 @@ const Voz = (() => {
   function entender(texto, hoje, agora) {
     const saida = [];
     for (const frase of texto.normalize('NFC').split(/[.!?;]+(?:\s+|$)|\n+/).filter((t) => t.trim())) {
-      const l = pedacos(frase).map((p) => ({ ...ler(p, hoje, agora), compra: compra(plano(p)) }));
+      const l = pedacos(frase).map((p) => ({ ...ler(p, hoje, agora), compra: compra(plano(p)), pedido: PEDE.test(plano(p)) || (verbo(plano(p)) && !/^nao /.test(plano(p))) }));
       // "Tomar banho e escovar os dentes toda noite": o que está dito uma vez vale para os dois.
       l.forEach((x, k) => {
         const perto = (f) => l.slice(k + 1).find(f) || l.slice(0, k).reverse().find(f);
@@ -154,7 +155,9 @@ const Voz = (() => {
           const raro = repete && (repete.tipo === 'mensal' || (repete.tipo === 'diaria' && repete.cada >= 7));
           const tipo = repete ? (dito === 'rotina' || (dito !== 'tarefa' && !raro && !x.compra) ? 'rotina' : 'tarefa')
             : dito ? dito : x.compra ? 'lembrete' : data ? 'tarefa' : hora || x.final.periodo !== undefined ? 'rotina' : 'lembrete';
-          saida.push({ tipo, nome, data: tipo === 'rotina' || tipo === 'meta' ? '' : data, hora, ...(tipo === 'rotina' && periodo !== undefined ? { periodo } : {}), ...(soTrab && tipo === 'rotina' ? { soTrab: true } : {}),
+          // `claro`: dá para criar sem perguntar. Uma frase solta, sem verbo nem dia, passa pela conferência.
+          const claro = x.pedido || x.compra || !!(dito || repete || ((data || hora) && !/^nao\b/.test(plano(nome))));
+          saida.push({ tipo, nome, claro, data: tipo === 'rotina' || tipo === 'meta' ? '' : data, hora, ...(tipo === 'rotina' && periodo !== undefined ? { periodo } : {}), ...(soTrab && tipo === 'rotina' ? { soTrab: true } : {}),
             repete: repete || { tipo: tipo === 'rotina' ? 'diaria' : 'nunca', cada: 1, dias: [], dia: 1 } });
         }
       }
@@ -180,8 +183,8 @@ const Voz = (() => {
     const cobre = soma(junto) / tudo; return cobre < 0.6 ? 0 : cobre * 0.7 + (soma(junto) / soma(n)) * 0.3;
   }
 
-  const ENCHE = /^(?:(?:comecei(?: a)?|oi|entao|ai|e|eu|hoje|ontem|anteontem|agora|tambem|por favor|pode|voce pode|ja)\s+)+/;
-  const PASSADO = /^(?!(?:sei|lei|rei|gostei|pensei|errei|esperei|fiquei|tentei)\b)(?:[a-z]{2,}ei|li|bebi|comi|fiz|fui|dormi|corri|escrevi|assisti|abri|varri|medi|pedi|reli|sai)\b/;
+  const ENCHE = /^(?:(?:(?:(?:so )?(?:quero|queria|gostaria de|preciso|vim) )?(?:te )?(?:informar|avisar|dizer|contar|registrar) que|comecei(?: a)?|oi|entao|ai|e|eu|hoje|ontem|anteontem|agora|tambem|por favor|pode|voce pode|ja)\s+)+/;
+  const PASSADO = /^(?:me )?(?!(?:sei|lei|rei|gostei|pensei|errei|esperei|fiquei|tentei)\b)(?:[a-z]{2,}ei|li|bebi|comi|fiz|fui|dormi|corri|escrevi|assisti|abri|varri|medi|pedi|reli|sai)\b/;
   const PERGUNTA = /^(?:(?:o )?que (?:(?:eu|mais|ainda) )*(?:falta|tenho|preciso|tem|ficou|sobrou|devo|vou)\b|quais? |falta (?:o que|alguma)|quant[oa]s? |que horas|me (?:diz|fala|mostra)\b|mostra\b|lista de compras|meus lembretes|como (?:esta|ta|foi|vai) )/;
   const IMPERATIVO = /^(?:passa|passe|muda|mude|troca|troque|adia|adie|remarca|remarque|move|mova|joga|jogue|empurra)\b/, TALVEZ = /^(?:passar|mudar|trocar|adiar|remarcar|mover|bota|coloca|poe|deixa)\b/;
   /** Que comando é este pedaço? '' = nenhum: é para criar. */
@@ -202,7 +205,7 @@ const Voz = (() => {
   /** Separa a frase em trechos, cada um com o seu comando. O que não é comando segue para `entender`. */
   function trechos(frase) {
     const p = plano(frase), corta = /\s*[,;]\s*(?:e\s+)?|\s+e\s+(?!(?:meia|quinze|trinta|\d{1,2}(?::\d\d|h\d*)?)\b(?! (?:pag|copo))|(?:terminei|acabei|parei|sai) (?:as? )?\d)|\s+(?=(?:ja [a-z]+(?:ei|i)|bebi|li|comi|fiz|[a-z]{3,}ei)\b)/g, l = []; let de = 0;
-    const cortes = [...p.matchAll(corta)].filter((m) => m[0].trim() || !/^\s+(?:terminei|acabei|parei) (?:as? )?\d/.test(p.slice(m.index)) && !/(?:^|\s)(?:ja|eu|nao|que|quando|hoje|ontem|anteontem|tambem|depois|o|a)$/.test(p.slice(0, m.index)));
+    const cortes = [...p.matchAll(corta)].filter((m) => m[0].trim() || !/^\s+(?:terminei|acabei|parei) (?:as? )?\d/.test(p.slice(m.index)) && !/(?:^|\s)(?:ja|eu|me|nao|que|quando|hoje|ontem|anteontem|tambem|depois|o|a)$/.test(p.slice(0, m.index)));
     for (const [a, b] of [...cortes.map((m) => [m.index, m.index + m[0].length]), [p.length, p.length]]) {
       const t = p.slice(de, a).trim(), ant = l.at(-1);
       if (t) {
@@ -236,6 +239,29 @@ const Voz = (() => {
     const passo = l.find((x) => um.n - x.n <= 0.1 && x.a.cita?.includes(um.a.id)); // o passo da lista marca a rotina junto
     const ganhou = passo || um, igual = (x) => raizes(x.a.nome).join() === raizes(dito).join(), duvida = dois && um.n - dois.n < 0.05 && !passo && !(igual(um) && !igual(dois)) && !dois.a.cita?.includes(um.a.id) && !um.a.cita?.includes(dois.a.id);
     return { alvo: duvida ? '' : ganhou.a.id, opcoes: l.slice(0, 8).map((x) => x.a.id) };
+  }
+
+  // ---------- o que foi feito e ainda não existe no app ----------
+  const INFINITIVO = { fiz: 'fazer', fui: 'ir', li: 'ler', bebi: 'beber', comi: 'comer', dormi: 'dormir', corri: 'correr', escrevi: 'escrever', assisti: 'assistir', abri: 'abrir', varri: 'varrer', medi: 'medir', pedi: 'pedir', reli: 'reler', sai: 'sair' };
+  /** "Fiz", "paguei", "dancei" → "fazer", "pagar", "dançar". O que não é passado volta igual. */
+  function infinitivo(p) {
+    const s = plano(p); if (INFINITIVO[s]) return INFINITIVO[s];
+    if (!PASSADO.test(s)) return p;
+    return p.slice(0, -2).replace(/qu$/i, 'c').replace(/gu$/i, 'g').replace(/c$/i, (c) => (/quei$/.test(s) ? c : 'ç')) + 'ar';
+  }
+  /** O que criar a partir de "fiz o exercício": { tipo, nome, periodo, repete, certo }, ou null se não deu para saber o quê. */
+  function novoDe(x, data, agora) {
+    const l = nomear(x.s.replace(/(^|\s)(?:agora(?: (?:h[áa] )?pouco| mesmo)?|hoje|j[áa]|tamb[ée]m|aqui)(?=\s|$)/gi, ' ')).split(' '), me = /^me$/i.test(l[0]) ? 1 : 0, era = plano(l[me] || ''), fez = PASSADO.test(era);
+    l[me] = infinitivo(l[me] || '');
+    const nome = nomear(l.join(' ').replace(/^(fazer) (?:(?:o|a|os|as) )?(?:meus?|minhas?) /i, '$1 ').replace(/^fazer o (?=exerc[íi]cio|treino)/i, 'fazer ').replace(/^(?:me )?exercitar\b/i, 'fazer exercício')), p = plano(nome);
+    if (nome.length < 3 || /^(?:(?:fazer|ir|terminar|comer|beber|ler) ?)?(?:tudo|nada|isso|isto|aquilo|el[ea]s?|ess[ea]s?|est[ea]s?|coisas?|la)?$/.test(p)) return null;
+    // Vira rotina o que costuma se repetir. Conta paga, compra e conserto são coisas de uma vez.
+    const umaVez = /^(?:pagar|comprar|marcar|agendar|vender|enviar|mandar|ligar|buscar|levar|entregar|terminar|cortar|consertar|trocar|sair)\b/.test(p), t = Regras.tema({ nome });
+    const tipo = x.repete ? 'rotina' : x.tipo === 'lembrete' ? 'tarefa' : x.tipo || (!umaVez && (['dentes', 'agua', 'estudo', 'desenho', 'movimento', 'comida', 'sono'].includes(t) || /\b(?:banho|ducha|skin ?care)\b|^(?:banhar|meditar)\b/.test(p)) ? 'rotina' : 'tarefa');
+    // Exercício segue o treino da manhã nos dias de trabalho, então não fica preso ao período em que foi contado.
+    const periodo = Regras.ehExercicio(nome) ? undefined : x.periodo ?? Regras.periodoPeloNome(nome) ?? (agora ? Regras.periodoDaHora(agora) : undefined);
+    return { tipo, nome, data: tipo === 'tarefa' ? data : '', hora: '', ...(tipo === 'rotina' && periodo !== undefined ? { periodo } : {}), repete: tipo === 'rotina' ? x.repete || { tipo: 'diaria', cada: 1, dias: [], dia: 1 } : { tipo: 'nunca', cada: 1, dias: [], dia: 1 },
+      certo: !fez || !/^(?:che|ach|com[ec]|par|atras|falh|esper|consegu|precis|acord|cans|acab|cheg|desist|dev|us|troqu|mud|ficou)[a-z]*ei$/.test(era) };
   }
 
   function comando({ c, partes, inteiro }, hoje, agora, alvos) {
@@ -278,7 +304,16 @@ const Voz = (() => {
         let e = escolher(x.s, alvos, c, o);
         if (!e.opcoes.length && verboAntes) e = escolher(verboAntes + ' ' + x.s, alvos, c, o);
         const a = alvos.find((y) => y.id === e.alvo); if (c === 'feito' && a?.paginas) return comHora({ ...r, ...e, acao: 'paginas', n: 0 });
-        return comHora({ ...r, ...e });
+        const y = comHora({ ...r, ...e });
+        if (c !== 'feito' || e.alvo) return y;
+        // Nada parecido no app: cria e já marca. Se ficou dúvida, criar é uma das opções.
+        const foi = y.hora || (data === hoje ? agora : ''), novo = novoDe(x, data, foi);
+        // "Fiz de manhã", dito à tarde: não se sabe a hora, então ela fica em branco.
+        const semHora = !y.hora && x.periodo !== undefined && !!foi && Regras.periodoDaHora(foi) !== x.periodo;
+        if (!novo) return { ...y, vazio: true, ...(semHora ? { semHora } : {}) };
+        const { certo, ...base } = novo, criado = { ...base, claro: true, feito: { data, hora: y.hora || '', ini: y.ini || '', ...(semHora ? { semHora } : {}) } };
+        if (e.opcoes.length || !certo || y.futura) return { ...y, novo: criado, ...(y.futura && !e.opcoes.length ? { alvo: 'novo' } : {}) };
+        return criado;
       };
       // "Comprei pão e queijo" pode ser um item só. Se não for, cada coisa é uma.
       if (partes.length > 1) { const x = um(inteiro); if (x.alvo && parecido(prepara(inteiro), alvos.find((a) => a.id === x.alvo).nome) > 0.9) return [x]; }
@@ -334,7 +369,19 @@ const Voz = (() => {
     for (const frase of texto.normalize('NFC').split(/[.!?;]+(?:\s+|$)|\n+/).filter((t) => t.trim())) {
       for (const x of trechos(frase)) {
         if (x.c === 'pergunta') return { pergunta: pergunta(x.inteiro, hoje, agora, alvos) };
-        const l = x.c ? comando(x, hoje, agora, alvos) : [];
+        // "Cria a rotina de exercício, que eu já fiz": cria e marca.
+        const jaFiz = !x.c && x.inteiro.match(/[\s,]+(?:que|porque|pois|mas|e) (?:eu )?(?:j[áa] )?(?:fiz|est[áa] feit[oa]|t[áa] feit[oa])(?=\s|$)(.*)$/i);
+        const l = x.c ? comando(x, hoje, agora, alvos) : jaFiz ? entender(x.inteiro.slice(0, jaFiz.index), hoje, agora) : [], ant = itens.at(-1);
+        const marca = jaFiz && l.length ? comando({ c: 'feito', partes: ['fiz ' + jaFiz[1]], inteiro: 'fiz ' + jaFiz[1] }, hoje, agora, [])[0] : l.length === 1 && l[0].vazio && ant && !ant.acao && !ant.feito ? l[0] : null;
+        if (marca) {
+          const feito = marca.feito || { data: marca.data, hora: marca.hora || '', ini: marca.ini || '', ...(marca.semHora ? { semHora: true } : {}) };
+          if (jaFiz) itens.push(...l);
+          const novo = itens.at(-1); novo.feito = feito;
+          if (novo.tipo === 'lembrete') novo.tipo = 'tarefa';
+          if (novo.tipo === 'rotina' && feito.data === hoje && !feito.semHora && !Regras.ehExercicio(novo.nome)) novo.periodo ??= Regras.periodoDaHora(feito.hora || agora);
+          if (novo.tipo === 'tarefa' && novo.repete.tipo === 'nunca') { novo.data = feito.data; novo.hora = ''; }
+          continue;
+        }
         itens.push(...(l.length ? l : entender(x.inteiro, hoje, agora)));
       }
     }

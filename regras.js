@@ -110,7 +110,7 @@ const Regras = (() => {
   const horaBase = (e, i, data) => { const x = original(e, i); return (trabalha(e, data) && x.horaTrab) || x.hora || ''; };
   /** `doDia` devolve cópias com a hora do dia; aqui volta o item como a pessoa escreveu, com o horário ideal. */
   const original = (e, i) => (i.noDia && e.porId.get(i.id)) || i;
-  /** Hora planejada e de onde ela veio: 'hoje' (mudada só naquele dia), 'lista' (sábado e domingo), 'costume' (a caminho do ideal), 'habito' (sem hora escolhida, vale a de costume) ou 'base' (o ideal). */
+  /** Hora planejada e de onde ela veio: 'hoje' (mudada só naquele dia), 'lista' (sábado e domingo), 'costume' (a caminho do ideal), 'habito' (sem hora escolhida, vale a de costume), 'fixo' (o exercício, na hora do treino da manhã) ou 'base' (o ideal). */
   function horaPlano(e, x, data) {
     const i = original(e, x);
     const soHoje = ((e.diario.get(data) || {}).horas || {})[i.id], base = horaBase(e, i, data);
@@ -119,9 +119,17 @@ const Regras = (() => {
     if (lista) return [lista, 'lista'];
     const apos = aposCheck(e, i, data);
     if (apos) return [apos, 'depois'];
+    const fixo = !base && horaDoTreino(e, i, data);
+    if (fixo) return [fixo, 'fixo'];
     if (!base) { const c = horaCostume(e, i, data); return c ? [c, 'habito'] : ['', 'base']; }
     const h = horaAprendida(e, i, data);
     return h && h !== base ? [h, 'costume'] : [base, 'base'];
+  }
+  /** O exercício sem hora própria: no dia de trabalho em que é obrigatório, ele tem a hora planejada do passo de treino. '' = não há esse passo. */
+  function horaDoTreino(e, i, data) {
+    if (!emParte(i) || opcionalEm(e, i, data) || !i.fixa || !trabalha(e, data) || !temManha(e, data)) return '';
+    const m = e.ajustes.manhaTrab, p = contaManha(m.acorda, m.passos.filter((x) => x.ligado)).passos.find((x) => citaRotina(x.nome, i.nome));
+    return p && noSeuPeriodo(i, p.em) ? p.em : '';
   }
   /** `depois` = { de: id da outra rotina, min }: a hora conta do check dela. '' enquanto ela não foi marcada. */
   const daHora = (h, min) => (h && minutos(h) + min < 1440 ? emHora(minutos(h) + min) : '');
@@ -133,6 +141,7 @@ const Regras = (() => {
     if (coposDe(i)) return '';
     const certa = horaDe(e, i, data), o = origemDe(e, i, data);
     if (certa || nivel > 5) return certa;
+    if (emParte(i) && opcionalEm(e, i, data)) return ''; // no dia opcional, é quando der
     if (o && ocorre(o, data)) return feito(e, o, data) ? '' : daHora(horaPrevista(e, o, data, nivel + 1), i.depois.min);
     const passos = trabalha(e, data) ? [manhaDoDia(e, data), noiteDoDia(e, data)].flatMap((x) => (x && x.passos) || []) : passosDaLista(e, data), p = i.categoria === 'rotina' && passos.find((x) => citaRotina(x.nome, i.nome) && noSeuPeriodo(i, x.em));
     const ult = e.marcas.filter((r) => r.item === i.id && eHora(r.as) && r.data < data && r.data >= somar(data, -14) && trabalha(e, r.data) === trabalha(e, data)).sort((a, b) => (a.data < b.data ? 1 : -1)).slice(0, 3).map((r) => minutos(r.as));
@@ -163,7 +172,18 @@ const Regras = (() => {
   }
 
   /** Não entra na conta do dia: o que foi dispensado e o opcional que não foi feito. O opcional feito conta e dá XP. */
-  const naoConta = (e, i, data) => dispensado(e, i, data) || (!!i.opcional && !feito(e, i, data));
+  const naoConta = (e, i, data) => dispensado(e, i, data) || (opcionalEm(e, i, data) && !feito(e, i, data));
+  /** `opcional`: true = sempre; 'folga' = só quando não é dia de trabalho (sem trabalho cadastrado, no fim de semana);
+   *  'dias' = menos nos dias da semana de `obriga`. Um dia desses que vira folga (feriado) também é opcional. */
+  function opcionalEm(e, i, data) {
+    const w = diaSemana(data);
+    if (i.opcional === 'folga') return temTrabalho(e) ? !trabalha(e, data) : w % 6 === 0;
+    if (i.opcional === 'dias') return !(i.obriga || []).includes(w) || (temTrabalho(e) && (e.ajustes.trabalho.dias || []).includes(w) && !trabalha(e, data));
+    return !!i.opcional;
+  }
+  /** `bonus`: dias da semana em que fazer o que era opcional vale XP a mais. Dia obrigatório não tem bônus. */
+  const temBonus = (i, data) => i.opcional === 'dias' && (i.bonus || []).includes(diaSemana(data)) && !(i.obriga || []).includes(diaSemana(data));
+  const emParte = (i) => i.opcional === 'folga' || i.opcional === 'dias';
 
   /** `soTrab`: a rotina só existe nos dias de trabalho (ler no caminho). Na folga e no feriado ela some e não conta. */
   const naFolga = (e, i, data) => !!i.soTrab && temTrabalho(e) && !trabalha(e, data) && !feito(e, i, data);
@@ -221,7 +241,7 @@ const Regras = (() => {
   }
   /** Refeições dos sete dias até `fim`, sem as opcionais. */
   function refeicoes(e, fim) {
-    const l = e.itens.filter((i) => ehRefeicao(i) && !i.opcional).map((item) => {
+    const l = e.itens.filter((i) => ehRefeicao(i) && i.opcional !== true).map((item) => {
       const d = [0, 1, 2, 3, 4, 5, 6].map((k) => somar(fim, -k)).filter((x) => ocorre(item, x) && !naoConta(e, item, x));
       return { item, total: d.length, feitos: d.filter((x) => feito(e, item, x)).length };
     }).filter((x) => x.total);
@@ -326,7 +346,7 @@ const Regras = (() => {
       if (as) {
         const a = minutos(as);
         if (a > h && a - h <= 240) { atraso = Math.max(0, a - duracao(e, i) - h); ultima = Math.max(ultima, a); }
-      } else if (!feito(e, i, data) && segueChecks(i) && !['hoje', 'lista', 'depois'].includes(origem)) {
+      } else if (!feito(e, i, data) && segueChecks(i) && !['hoje', 'lista', 'depois', 'fixo'].includes(origem)) {
         const novo = Math.ceil(Math.max(h + atraso, ultima) / 5) * 5;
         if (novo - h >= 10 && novo < 1440) mapa.set(i.id, emHora(novo));
       }
@@ -603,8 +623,10 @@ const Regras = (() => {
   /** O passo cita esta rotina? Vale o nome inteiro dela, sem a quantidade: "Treinar e alongar" cita "Alongar 10 minutos". */
   function citaRotina(passo, rotina) {
     const limpo = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), nome = limpo(rotina), curto = nome.replace(/ \d.*$/, '');
+    if (ehExercicio(rotina) && /^(?:(?:fazer|meu|o) )*(?:exercicios?|exercitar|treinos?|treinar|malhar)$/.test(curto)) return ehExercicio(passo); // "Fazer exercício" é o passo "Treinar e alongar"
     return !!nome && (' ' + limpo(passo) + ' ').includes(' ' + curto + ' ');
   }
+  const ehExercicio = (nome) => /\b(?:exercicios?|exercitar|trein(?:o|os|ar)|malhar|musculacao|academia|calistenia)\b/.test(semAcento(nome));
   const eHora = (v) => /^\d\d:\d\d$/.test(v || '');
   /** Depois de um passo marcado, os seguintes contam da hora da marca. Os de depois do passo que estica não se adiantam. */
   function seguirMarcas(passos, estica, noite) {
@@ -855,7 +877,7 @@ const Regras = (() => {
     const ancora = todos.filter((x) => x.item.id !== DESENHO && !coposDe(x.item) && x.l14.length >= 7 && taxa(x.l14) >= 0.8 && (x.item.hora || horaHabitual(e, x.item.id)))
       .sort((a, b) => taxa(b.l14) - taxa(a.l14))[0];
     for (const { item, l, l14 } of todos) {
-      if (item.opcional || coposDe(item)) continue;
+      if (item.opcional === true || coposDe(item)) continue;
       const r = taxa(l14), hab = horaHabitual(e, item.id), poe = (ordem, tipo, o) => lista.push({ ordem, tipo, item, id: tipo + ':' + item.id, taxa: r, vezes: l14.length, feitos: l14.filter((x) => x.ok).length, ...o });
       // Um dia da semana em que nunca acontece, enquanto nos outros vai bem.
       if (item.id !== DESENHO && (item.repete.cada || 1) === 1 && (item.repete.tipo === 'diaria' || (item.repete.tipo === 'semanal' && item.repete.dias.length > 1))) {
@@ -871,7 +893,7 @@ const Regras = (() => {
         const noTrab = l.filter((x) => trabalha(e, x.data)), naFolga = l.filter((x) => !trabalha(e, x.data));
         // Só acontece nas folgas: melhor um plano só para elas do que falhar cinco dias por semana.
         const livres = [0, 1, 2, 3, 4, 5, 6].filter((d) => !e.ajustes.trabalho.dias.includes(d));
-        if (item.id !== DESENHO && item.repete.tipo === 'diaria' && livres.length && noTrab.length >= 8 && naFolga.length >= 3 && taxa(noTrab) < 0.3 && taxa(naFolga) >= 0.6) {
+        if (item.id !== DESENHO && !emParte(item) && item.repete.tipo === 'diaria' && livres.length && noTrab.length >= 8 && naFolga.length >= 3 && taxa(noTrab) < 0.3 && taxa(naFolga) >= 0.6) {
           poe(0, 'folgas', { noTrab: [noTrab.filter((x) => x.ok).length, noTrab.length], naFolga: [naFolga.filter((x) => x.ok).length, naFolga.length], mudanca: { repete: { ...item.repete, tipo: 'semanal', cada: 1, dias: livres } } });
         }
         // Horário que cai no trabalho ou no caminho: propõe outro, só para dias de trabalho: antes de sair ou depois de chegar.
@@ -934,7 +956,7 @@ const Regras = (() => {
 
   // ---------- jogo: XP, níveis, sequência do desenho e punições ----------
   const DESENHO = 'i:desenhar'; // a missão principal, todos os dias
-  const XP = { rotina: 10, tarefa: 15, tarde: 7, meta: 20, desenho: 30, passo: 5, passos: 6, completo: 20, manha: 3 };
+  const XP = { rotina: 10, tarefa: 15, tarde: 7, meta: 20, desenho: 30, passo: 5, passos: 6, completo: 20, manha: 3, bonus: 10 };
   const PERDA = { desenho: 20, item: 5, meta: 5, teto: 30 };
   const TITULOS = [[30, 'Mestre do traço'], [20, 'Assinatura própria'], [15, 'Portfólio'], [10, 'Arte-final'], [6, 'Traço firme'], [3, 'Esboço'], [1, 'Rabisco']];
   const inicioNivel = (n) => 100 * (n - 1) + 25 * n * (n - 1); // 0, 150, 350, 600, 900…
@@ -965,7 +987,7 @@ const Regras = (() => {
       const tarefa = i.categoria === 'tarefa', d = (tarefa && r.em) || r.data || i.inicio;
       if (!d || d > hoje) continue;
       if (i.id === DESENHO) desenhados.add(d);
-      else somarGanho(d, tarefa ? (r.data && d > r.data ? XP.tarde : XP.tarefa) : XP.rotina, areaDe(i));
+      else somarGanho(d, tarefa ? (r.data && d > r.data ? XP.tarde : XP.tarefa) : XP.rotina + (temBonus(i, d) ? XP.bonus : 0), areaDe(i));
     }
     const metas = new Map();
     for (const m of e.metasFeitas) {
@@ -1178,5 +1200,5 @@ const Regras = (() => {
   }
 
   return { num, texto, somar, diaSemana, ultimoDia, momento, idFeito, ocorre, montar, feito, proximaOcorrencia,
-    atrasada, sequencia, doDia, metasDoDia, temTrabalho, trabalha, sairAs, linkAgenda, linksAgenda, MAX_AGENDAS, nomeAgenda, lerAgenda, compromissos, interpretar, chaveDe, feriado, lerFeriados, CHUVA, usaClima, urlClima, lerClima, rotaDoDia, expediente, ocupado, saidas, adianto, horaManha, horaNoite, horaNaLista, horaDe, horaBase, horaPlano, horaAprendida, horaCostume, origemDaHora, marcadaAs, segueChecks, emCasa, precisaCasa, dispensado, naoConta, horaPrevista, origemDe, ehRefeicao, coposDe, coposDoDia, horasDaAgua, paginasDe, minimoDe, paginasDoDia, COPO, noPeriodo, periodoDaHora, periodoPeloNome, refeicoes, contaManha, tolerancia, manhaDoDia, contaNoite, noiteDoDia, passoLigado, citaRotina, sono, temposReais, horaHabitual, chance, previsao, relatorio, procrastinacao, MOMENTOS, MEDIDAS, notaDe, notasTexto, sugestoes, precisaDeApoio, aSeguir, progresso, DESENHO, XP, PERDA, xpDesenho, perdaDoDia, jogo, ANIMAR, personagem, dentesDoDia, tema, TEMAS, lembretes, proximoLembrete };
+    atrasada, sequencia, doDia, metasDoDia, temTrabalho, trabalha, sairAs, linkAgenda, linksAgenda, MAX_AGENDAS, nomeAgenda, lerAgenda, compromissos, interpretar, chaveDe, feriado, lerFeriados, CHUVA, usaClima, urlClima, lerClima, rotaDoDia, expediente, ocupado, saidas, adianto, horaManha, horaNoite, horaNaLista, horaDe, horaBase, horaPlano, horaAprendida, horaCostume, origemDaHora, marcadaAs, segueChecks, emCasa, precisaCasa, dispensado, naoConta, opcionalEm, emParte, temBonus, ehExercicio, horaPrevista, origemDe, ehRefeicao, coposDe, coposDoDia, horasDaAgua, paginasDe, minimoDe, paginasDoDia, COPO, noPeriodo, periodoDaHora, periodoPeloNome, refeicoes, contaManha, tolerancia, manhaDoDia, contaNoite, noiteDoDia, passoLigado, citaRotina, sono, temposReais, horaHabitual, chance, previsao, relatorio, procrastinacao, MOMENTOS, MEDIDAS, notaDe, notasTexto, sugestoes, precisaDeApoio, aSeguir, progresso, DESENHO, XP, PERDA, xpDesenho, perdaDoDia, jogo, ANIMAR, personagem, dentesDoDia, tema, TEMAS, lembretes, proximoLembrete };
 })();

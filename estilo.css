@@ -301,11 +301,13 @@ label.rotulo { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color
 .segmento button { min-height: 40px; border-radius: 10px; font: 700 min(15px, 4.2vw)/1 var(--destaque); color: var(--fraca); }
 .segmento [aria-pressed=true], .dias [aria-pressed=true] { background: var(--acao); color: var(--sobre-acao); }
 .dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.obriga { display: grid; gap: 8px; } .obriga .dias { margin-bottom: 4px; }
+.dias button:disabled { opacity: .35; }
 .dias button { min-height: 44px; border-radius: 10px; background: var(--carta); font: 700 15px/1 var(--destaque); }
 #aviso { position: fixed; left: 50%; bottom: calc(68px + var(--base)); transform: translate(-50%, 20px); z-index: 3; max-width: calc(100vw - 32px); width: max-content; background: var(--preto); color: var(--papel); border: 1.5px solid var(--limao); border-radius: 12px; padding: 2px 6px 2px 14px; min-height: 48px; display: flex; align-items: center; gap: 8px; opacity: 0; pointer-events: none; transition: .18s; }
 #novo:not([hidden]) ~ #aviso { bottom: calc(130px + var(--base)); } /* acima dos botões de adicionar */
 #aviso.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-#aviso.com-hora { flex-wrap: wrap; justify-content: flex-end; gap: 0 4px; padding-top: 10px; } #aviso.com-hora span:first-child { flex: 1 1 100%; padding-right: 8px; }
+#aviso.com-extra { flex-wrap: wrap; justify-content: flex-end; gap: 0 4px; padding-top: 10px; } #aviso.com-extra span:first-child { flex: 1 1 100%; padding-right: 8px; }
 #aviso button { flex: none; min-height: 44px; padding: 0 12px; font-weight: 500; color: var(--limao); }
 @media (min-width: 900px) {
   dialog { margin: auto; border-radius: 22px; }
