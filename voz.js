@@ -11,6 +11,27 @@ const Voz = (() => {
   const DIA = '(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)', FEIRA = '(?:[ -]feiras?)?', qualDia = (t) => SEMANA.findIndex((x) => t.startsWith(x));
   const PERIODO = { manha: 0, tarde: 1, noite: 2, madrugada: 0 }, dois = (n) => String(n).padStart(2, '0');
 
+  // ---------- horários com começo e fim: "das 11 às 11:15", "por 20 minutos", "faz meia hora" ----------
+  const PALAVRAS = Object.keys(NUMEROS).sort((a, b) => b.length - a.length).join('|');
+  const HORA = `(\\d{1,2}|meio[ -]dia|meia[ -]noite|${PALAVRAS})(?:\\s?(?:horas?|hs|h)(?![a-z])\\s?(?:e )?(\\d{2}|meia)?|:(\\d{2})(?:\\s?h\\b)?)?(?:\\s+e (meia|quinze|trinta|\\d{2})\\b)?(?:\\s+(?:d[ao]|a) (manha|tarde|noite|madrugada))?`;
+  const FAIXA = new RegExp(`\\b(?:(das|de|da|do|entre(?: as| a| o)?|desde as|as|a|ao) )?${HORA}\\s+(as|a|ao|ate(?: as| a| o| ao)?|e(?: (?:terminei|acabei|parei|sai)(?: as| a)?)?) ${HORA}(?![\\d/:]|\\s*(?:pag|copo|minut|dias?\\b|semana|vez|reais|km|rep))`);
+  const DURA = `(?:(\\d{1,3}|${PALAVRAS}) (minutos?|min|horas?)(?: e (meia|\\d{1,2}|quinze|trinta)(?: minutos?)?)?|(meia hora))`;
+  const emMinutos = (m, k) => (m[k + 3] ? 30 : num(m[k]) * (m[k + 1][0] === 'h' ? 60 : 1) + (m[k + 2] ? (m[k + 2] === 'meia' ? 30 : num(m[k + 2])) : 0));
+  const emTexto = (n) => `${dois(Math.floor(n / 60))}:${dois(n % 60)}`, paraMin = (h) => +h.slice(0, 2) * 60 + +h.slice(3, 5);
+  /** Tira do texto "das X às Y". Devolve { s, ini, fim, per } em minutos, sem decidir manhã ou tarde; null = não há. */
+  function faixa(s) {
+    const p = plano(s), m = p.match(FAIXA);
+    if (!m || /(?:\bdia|\/)\s*$/.test(p.slice(0, m.index)) || (m[7][0] === 'e' && m[7].length === 1 && !/^entre/.test(m[1] || ''))) return null;
+    const ler1 = (k) => { const a = m[k].startsWith('meio') ? 12 : m[k].startsWith('meia') ? 0 : num(m[k]), x = m[k + 1] || m[k + 2] || m[k + 3]; return { n: a * 60 + (!x ? 0 : x === 'meia' ? 30 : num(x)), min: !!x, per: PERIODO[m[k + 4]], certa: /^mei[oa][ -]/.test(m[k]) }; };
+    const a = ler1(2), b = ler1(8);
+    if (a.n >= 1440 || b.n >= 1440 || (!m[1] && !a.min && !b.min && !/h/.test(m[0])) || (!m[1] && a.n > b.n)) return null;
+    const per = a.per ?? b.per; let ini = a.n, fim = b.n;
+    if (per > 0) { if (ini < 720 && !a.certa) ini += 720; if (fim < 720 && !b.certa) fim += 720; }
+    if (fim < ini && fim < 720) fim += 720; // "das 11 às 1"
+    if (fim < ini || fim >= 1440) return null;
+    return { s: s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length), ini, fim, certa: per !== undefined || ini >= 720 || a.certa || b.certa };
+  }
+
   // ---------- separar os pedidos ----------
   const CHAMADA = '(?:(?:por favor|tambem|eu|me|pode|preciso(?: de)?|quero|queria|tenho que|tem que|nao (?:me )?deixa(?:r)? (?:eu )?esquecer(?: de)?|(?:me )?lembr[ae](?:r|-me)?(?: de)?|adicion[ae]r?|coloc[ae]|coloque|cri[ae]r?|anot[ae]|inclu[ia]r?|bot[ae]|poe)\\s+)';
   const PEDE = new RegExp(`^(?:me lembr|lembrar|lembrete|adicion|cria|crie|coloca|coloque|anota|anote|inclu|bota |poe |nao (?:me )?deixa|(?:uma |um )?(?:rotina|tarefa|meta|lembrete)\\b)`);
@@ -59,12 +80,14 @@ const Voz = (() => {
     const DEPOIS = `(?:\\s+(?:d[ao]|de|a) (manha|tarde|noite|madrugada))?`, MIN = `(\\d{2}|meia|quinze|trinta)`;
     const minuto = (t) => (!t ? 0 : t === 'meia' ? 30 : num(t));
     let h = null;
-    if ((m = tirar(new RegExp(`\\b(?:daqui (?:a )?|em )${N} (minutos?|horas?)\\b`)))) {
+    const entre = faixa(x.s);
+    if (entre) { x.s = entre.s; x.fim = entre.fim; h = [Math.floor(entre.ini / 60), entre.ini % 60, entre.certa ? 'certa' : undefined]; }
+    else if ((m = tirar(new RegExp(`\\b(?:daqui (?:a )?|em )${N} (minutos?|horas?)\\b`)))) {
       const t = +agora.slice(0, 2) * 60 + +agora.slice(3, 5) + num(m[1]) * (m[2][0] === 'h' ? 60 : 1);
       x.hora = `${dois(Math.floor((t % 1440) / 60))}:${dois(t % 60)}`; x.data = Regras.somar(hoje, Math.floor(t / 1440));
     } else if ((m = tirar(new RegExp(`\\b(?:ao |a |as )?(meio[ -]dia|meia[ -]noite)(?: e (meia))?\\b`)))) h = [m[1].startsWith('meio') ? 12 : 0, m[2] ? 30 : 0, 'certa'];
     else if ((m = tirar(new RegExp(`\\b(?:(?:as|a partir das|pelas|la pelas|ate as|para as|das) )?(\\d{1,2})(?::|\\s?h\\s?)(\\d{2})(?:\\s?h)?\\b${DEPOIS}`)))) h = [+m[1], +m[2], m[3]];
-    else if ((m = tirar(new RegExp(`\\b(?:as|a partir das|la pelas|pelas|ate as|para as|a(?= (?:uma|1)\\b)) ${N}(?:\\s?(?:h|hs|horas?)\\b)?(?:\\s+e ${MIN}\\b)?(?: em ponto)?${DEPOIS}(?=\\s*(?:$|[,.;!?])|\\s+(?:e|todo|toda|todos|todas|de|do|da|em|no|na|nos|nas|para|pra|por|antes|depois|hoje|amanha|dia|${DIA}|[a-z]+(?:ar|er|ir))\\b)`)))) h = [num(m[1]), minuto(m[2]), m[3]];
+    else if ((m = tirar(new RegExp(`\\b(?:as|a partir das|la pelas|pelas|ate as|para as|a(?= (?:uma|1)\\b)) ${N}(?:\\s?(?:h|hs|horas?)\\b)?(?:\\s+e ${MIN}\\b)?(?: em ponto)?${DEPOIS}(?=\\s*(?:$|[,.;!?])|\\s+(?:e|todo|toda|todos|todas|de|do|da|em|no|na|nos|nas|para|pra|por|antes|depois|hoje|amanha|so|somente|agora|ate|dia|${DIA}|[a-z]+(?:ar|er|ir))\\b)`)))) h = [num(m[1]), minuto(m[2]), m[3]];
     // dia
     const dia = (d) => { x.data = x.data || d; }, proximo = (w) => Regras.somar(hoje, ((w - Regras.diaSemana(hoje) + 6) % 7) + 1);
     if (tirar(/\bdepois de amanha\b/)) dia(Regras.somar(hoje, 2));
@@ -138,5 +161,184 @@ const Voz = (() => {
     }
     return saida.slice(0, 20);
   }
-  return { entender, dividir, nomear };
+  // ---------- comandos: marcar, anotar, mudar, pausar, apagar e perguntar ----------
+  const IRREGULAR = { li: 'ler', ler: 'ler', lendo: 'ler', leitura: 'ler', leituras: 'ler', ducha: 'banh', chuveiro: 'banh', malhei: 'trein', malhar: 'trein', exercitei: 'trein', exercicio: 'trein', exercicios: 'trein', fiz: 'faz', fazer: 'faz', feito: 'faz', fui: 'ir', ir: 'ir' };
+  const VAZIAS = new Set('o a os as um uma uns umas de do da dos das no na nos nas em e ao com por para pra pro que eu me meu minha meus minhas ja hoje ontem agora aqui hora horas minuto minutos min pagina paginas copo copos mais so la de'.split(' '));
+  const LEVES = new Set(['tom', 'faz', 'ir', 'compr', 'pass']);
+  /** "Tomei", "tomar" e "tomando" viram a mesma raiz; "treino" e "treinei" também. */
+  function raiz(p) {
+    if (IRREGULAR[p]) return IRREGULAR[p];
+    const r = p.replace(/(?:amento|imento)$/, '').replace(/(?:ando|endo|indo|ar|er|ir|ei|ou|ado|ido|ada|ida|[aeiou]s?|s)$/, '');
+    return (r.length >= 3 ? r : p).replace(/qu$/, 'c').replace(/gu$/, 'g');
+  }
+  const raizes = (t) => [...new Set(plano(t).split(/[^a-z0-9]+/).filter((p) => p && !VAZIAS.has(p)).map(raiz))], peso = (r) => (/^\d/.test(r) ? 0.1 : LEVES.has(r) ? 0.3 : 1);
+  const soma = (l) => l.reduce((s, r) => s + peso(r), 0);
+  /** De 0 a 1: quanto do que foi dito está no nome, e quanto do nome foi dito. */
+  function parecido(dito, nome) {
+    const q = raizes(dito), n = raizes(nome), junto = q.filter((r) => n.includes(r)), tudo = soma(q);
+    if (!junto.some((r) => peso(r) === 1) && !(junto.length && junto.length === q.length && q.length > 1)) return 0;
+    const cobre = soma(junto) / tudo; return cobre < 0.6 ? 0 : cobre * 0.7 + (soma(junto) / soma(n)) * 0.3;
+  }
+
+  const ENCHE = /^(?:(?:comecei(?: a)?|oi|entao|ai|e|eu|hoje|ontem|anteontem|agora|tambem|por favor|pode|voce pode|ja)\s+)+/;
+  const PASSADO = /^(?!(?:sei|lei|rei|gostei|pensei|errei|esperei|fiquei|tentei)\b)(?:[a-z]{2,}ei|li|bebi|comi|fiz|fui|dormi|corri|escrevi|assisti|abri|varri|medi|pedi|reli|sai)\b/;
+  const PERGUNTA = /^(?:(?:o )?que (?:(?:eu|mais|ainda) )*(?:falta|tenho|preciso|tem|ficou|sobrou|devo|vou)\b|quais? |falta (?:o que|alguma)|quant[oa]s? |que horas|me (?:diz|fala|mostra)\b|mostra\b|lista de compras|meus lembretes|como (?:esta|ta|foi|vai) )/;
+  const IMPERATIVO = /^(?:passa|passe|muda|mude|troca|troque|adia|adie|remarca|remarque|move|mova|joga|jogue|empurra)\b/, TALVEZ = /^(?:passar|mudar|trocar|adiar|remarcar|mover|bota|coloca|poe|deixa)\b/;
+  /** Que comando é este pedaço? '' = nenhum: é para criar. */
+  function qualComando(t) {
+    if (/^(?:eu )?comecei\b.*\b(?:terminei|acabei|parei)\b/.test(t.trim())) return 'feito';
+    const s = t.trim().replace(ENCHE, '');
+    if (PERGUNTA.test(s)) return 'pergunta';
+    if (/^cheguei(?: (?:em|na minha|agora em) casa)?$/.test(s.replace(/ (?:agora|as .*)$/, ''))) return 'chegar';
+    if (/^(?:desmarca|desmarque|desmarcar)\b/.test(s) || (/^nao /.test(s) && PASSADO.test(s.slice(4)))) return 'desfazer';
+    if (/^(?:acabei(?: de)?|terminei(?: de)?|conclui|finalizei|completei)\b/.test(s) || PASSADO.test(s)) return 'feito';
+    if (/^(?:marca|marque|marcar|coloca|risca|da)\b.*\b(?:feit[oa]s?|concluid[oa]s?|pront[oa]s?|ok|check)\b/.test(s) || /\b(?:feit[oa]s?|concluid[oa]s?)$/.test(s)) return 'feito';
+    if (/^(?:apag(?:a|ue|ar)|exclu(?:i|a|ir)|remov(?:e|a|er)|delet(?:a|e|ar)|tir[ae]|cancel(?:a|e|ar))\b/.test(s)) return 'apagar';
+    if (/^(?:paus(?:a|e|ar)|suspend(?:e|a|er))\b/.test(s)) return 'pausar';
+    if (/^(?:retom(?:a|e|ar)|despausa\w*|volta(?:r)? (?:com|a|para)|tira da pausa)\b/.test(s)) return 'retomar';
+    if (IMPERATIVO.test(s) || TALVEZ.test(s)) return 'mudar';
+    return '';
+  }
+  /** Separa a frase em trechos, cada um com o seu comando. O que não é comando segue para `entender`. */
+  function trechos(frase) {
+    const p = plano(frase), corta = /\s*[,;]\s*(?:e\s+)?|\s+e\s+(?!(?:meia|quinze|trinta|\d{1,2}(?::\d\d|h\d*)?)\b(?! (?:pag|copo))|(?:terminei|acabei|parei|sai) (?:as? )?\d)|\s+(?=(?:ja [a-z]+(?:ei|i)|bebi|li|comi|fiz|[a-z]{3,}ei)\b)/g, l = []; let de = 0;
+    const cortes = [...p.matchAll(corta)].filter((m) => m[0].trim() || !/^\s+(?:terminei|acabei|parei) (?:as? )?\d/.test(p.slice(m.index)) && !/(?:^|\s)(?:ja|eu|nao|que|quando|hoje|ontem|anteontem|tambem|depois|o|a)$/.test(p.slice(0, m.index)));
+    for (const [a, b] of [...cortes.map((m) => [m.index, m.index + m[0].length]), [p.length, p.length]]) {
+      const t = p.slice(de, a).trim(), ant = l.at(-1);
+      if (t) {
+        const c = qualComando(t), cria = PEDE.test(t) || verbo(t);
+        if (c || !ant || (ant.c && cria)) l.push({ c, partes: [[de, a]] });
+        else if (ant.c) ant.partes.push([de, a]); else ant.partes[0][1] = a;
+      }
+      de = b;
+    }
+    return l.map((x) => ({ c: x.c, partes: x.partes.map(([a, b]) => frase.slice(a, b).trim()), inteiro: frase.slice(x.partes[0][0], x.partes.at(-1)[1]).trim() }));
+  }
+
+  /** `alvos` = [{ id, nome, tipo, fez, hora, periodo, copos, paginas, pausada, cita }]. Devolve os mais parecidos, do melhor para o pior. */
+  function achar(dito, alvos, acao, { periodo, tipo, agora }) {
+    const serve = { feito: () => true, desfazer: () => true, apagar: (a) => a.item || a.tipo === 'meta', mudar: (a) => a.item, pausar: (a) => a.tipo === 'rotina', retomar: (a) => a.pausada }[acao];
+    const perto = agora < '14:00' ? 0 : 2;
+    return alvos.filter(serve).map((a) => {
+      let n = parecido(dito, a.nome); if (!n) return null;
+      const p = a.hora ? Regras.periodoDaHora(a.hora) : a.periodo ?? Regras.periodoPeloNome(a.nome);
+      if (periodo !== undefined && p !== null && p !== undefined) n += p === periodo ? 0.15 : -0.15;
+      else if (!a.item && a.periodo !== undefined) n += a.periodo === perto ? 0.06 : -0.06;
+      if (tipo && a.item) n += a.tipo === tipo ? 0.1 : -0.1;
+      if (acao === 'feito' && a.fez) n -= 0.1;
+      if (acao === 'desfazer' && a.fez) n += 0.3;
+      return { a, n };
+    }).filter(Boolean).sort((x, y) => y.n - x.n);
+  }
+  function escolher(dito, alvos, acao, o) {
+    const l = achar(dito, alvos, acao, o), [um, dois] = l;
+    if (!um) return { alvo: '', opcoes: [] };
+    const passo = l.find((x) => um.n - x.n <= 0.1 && x.a.cita?.includes(um.a.id)); // o passo da lista marca a rotina junto
+    const ganhou = passo || um, igual = (x) => raizes(x.a.nome).join() === raizes(dito).join(), duvida = dois && um.n - dois.n < 0.05 && !passo && !(igual(um) && !igual(dois)) && !dois.a.cita?.includes(um.a.id) && !um.a.cita?.includes(dois.a.id);
+    return { alvo: duvida ? '' : ganhou.a.id, opcoes: l.slice(0, 8).map((x) => x.a.id) };
+  }
+
+  function comando({ c, partes, inteiro }, hoje, agora, alvos) {
+    /** Quando foi: começo e fim ditos, ou a duração até agora. Na dúvida entre manhã e tarde, vale o período do item. */
+    const quandoFoi = (t, data) => {
+      const f = faixa(t); if (f) return { t: f.s, ini: f.ini, fim: f.fim, certa: f.certa };
+      let m = plano(t).match(new RegExp(`\\s*\\b(?:(?:ha|faz|tem) ${DURA}(?: atras)?|${DURA} atras)\\b`));
+      if (m && data === hoje) { const n = paraMin(agora) - emMinutos(m, m[1] || m[4] ? 1 : 5); if (n >= 0) return { t: t.slice(0, m.index) + t.slice(m.index + m[0].length), fim: n, certa: true }; }
+      m = plano(t).match(new RegExp(`\\s*\\b(?:(?:por|durante|uns|umas) )*${DURA}\\b`));
+      if (!m) return { t };
+      const resto = t.slice(0, m.index) + t.slice(m.index + m[0].length), x = ler(resto, hoje, agora), dura = emMinutos(m, 1);
+      if (x.hora) return { t: resto, dura };
+      return data === hoje && paraMin(agora) >= dura ? { t: resto, ini: paraMin(agora) - dura, fim: paraMin(agora), certa: true } : { t: resto };
+    };
+    const limpa = (t) => { const p = plano(t), m = p.match(ENCHE); return m ? t.slice(m[0].length) : t; };
+    let data = hoje; const passado = plano(inteiro).match(/\b(?:ante)?ontem\b/); if (passado) data = Regras.somar(hoje, passado[0] === 'ontem' ? -1 : -2);
+    const semOntem = (t) => { const m = plano(t).match(/\s*\b(?:ante)?ontem\b/); return m ? t.slice(0, m.index) + t.slice(m.index + m[0].length) : t; };
+    if (c === 'chegar') return [{ acao: 'chegar', dito: inteiro, alvo: 'chegar', opcoes: [], hora: ler(inteiro, hoje, agora).hora || '' }];
+    if (c === 'feito' || c === 'desfazer') {
+      const prepara = (t) => limpa(semOntem(t)).replace(/^n[ãa]o /i, '').replace(/^(?:des)?mar(?:ca|que|car)\s+|^(?:coloca|risca|acabei de|acabei|terminei de|terminei|conclu[ií]|finalizei|completei|d[áa] (?:um )?(?:ok|check)(?: n?[oa])?)\s+/i, '').replace(/\s*(?:(?:como|t[áa]|est[áa]|j[áa]) )*\b(?:feit[oa]s?|conclu[ií]d[oa]s?|pront[oa]s?)\s*$/i, '').trim();
+      const um = (t, verboAntes) => {
+        const dito0 = prepara(t), q = quandoFoi(dito0, data), dito = nomear(q.t) || dito0, x = ler(q.t, hoje, agora), p = plano(dito), o = { periodo: x.periodo, tipo: x.tipo, agora: q.fim !== undefined ? emTexto(q.fim) : x.hora || agora };
+        const N2 = `(\\d{1,3}|${Object.keys(NUMEROS).sort((a, b) => b.length - a.length).join('|')})`, r = { acao: c, dito, data };
+        // Hora dita sem "da noite": vale como foi dita, a não ser que o item seja da tarde ou da noite.
+        const comHora = (y) => {
+          if (c !== 'feito') return y;
+          const a = alvos.find((z) => z.id === y.alvo), era = a && (a.hora ? Regras.periodoDaHora(a.hora) : a.periodo ?? Regras.periodoPeloNome(a.nome)), teto = data === hoje ? paraMin(agora) : 1439;
+          let { ini, fim } = q; let certa = q.certa;
+          if (fim === undefined && x.hora) { fim = paraMin(x.hora) + (q.dura || 0); if (q.dura) ini = paraMin(x.hora); certa = x.periodo !== undefined || fim >= 720; }
+          if (fim === undefined) return y;
+          if (!certa && era > 0 && fim + 720 <= teto && (era === 2 || fim + 720 < 1140)) { fim += 720; if (ini !== undefined) ini += 720; }
+          if (fim > teto && fim >= 720 && fim - 720 <= teto && !q.certa && !/(?:^|[^:\d])(?:1[2-9]|2[0-3])(?!\d)|meio|noite|tarde/.test(p) && (ini === undefined || ini >= 720)) { fim -= 720; if (ini !== undefined) ini -= 720; }
+          if (fim > teto) return { ...y, futura: true };
+          return { ...y, hora: emTexto(fim), ...(ini !== undefined && ini < fim ? { ini: emTexto(ini) } : {}) };
+        };
+        const pag = p.match(new RegExp(`\\b(?:(mais) )?${N2} (?:(mais) )?pag`)), leitura = alvos.find((a) => a.paginas);
+        if (c === 'feito' && pag && leitura) return comHora({ ...r, acao: 'paginas', alvo: leitura.id, opcoes: [leitura.id], n: num(pag[2]), mais: !!(pag[1] || pag[3]) });
+        const gole = p.match(new RegExp(`\\b${N2} copos?\\b`)), ml = p.match(/\b(\d+(?:[.,]\d+)?)\s*(ml|l|litros?)\b/), agua = alvos.find((a) => a.copos);
+        if (agua && /\b(?:copos?|agua)\b/.test(p) && /\b(?:beb|tom)\w+|\bcopos?\b/.test(p)) return comHora({ ...r, acao: c === 'feito' ? 'copos' : 'menosCopo', alvo: agua.id, opcoes: [agua.id], n: gole ? num(gole[1]) : ml ? Math.max(1, Math.round((parseFloat(ml[1].replace(',', '.')) * (ml[2] === 'ml' ? 1 : 1000)) / Regras.COPO)) : 1 });
+        let e = escolher(x.s, alvos, c, o);
+        if (!e.opcoes.length && verboAntes) e = escolher(verboAntes + ' ' + x.s, alvos, c, o);
+        const a = alvos.find((y) => y.id === e.alvo); if (c === 'feito' && a?.paginas) return comHora({ ...r, ...e, acao: 'paginas', n: 0 });
+        return comHora({ ...r, ...e });
+      };
+      // "Comprei pão e queijo" pode ser um item só. Se não for, cada coisa é uma.
+      if (partes.length > 1) { const x = um(inteiro); if (x.alvo && parecido(prepara(inteiro), alvos.find((a) => a.id === x.alvo).nome) > 0.9) return [x]; }
+      const verbo1 = plano(prepara(partes[0])).split(' ')[0];
+      return partes.map((t, k) => um(k && PASSADO.test(verbo1) && !PASSADO.test(plano(t)) ? verbo1 + ' ' + t : t));
+    }
+    const semVerbo = (t) => limpa(t).replace(/^\S+\s+/, '');
+    if (c === 'apagar') return partes.flatMap((t, k) => {
+      const v = plano(limpa(t)).split(' ')[0], x = ler((k ? limpa(t) : semVerbo(t)).replace(/\s+d[ao]s?\s+(?:minha\s+|meus?\s+)?(?:listas?|app|lembretes?|rotinas?|tarefas?|metas?)\s*$/i, ''), hoje, agora), e = escolher(x.s, alvos, c, { periodo: x.periodo, tipo: x.tipo, agora });
+      const certo = /^(?:apag|exclu|remov|delet)/.test(v) || k, a = alvos.find((y) => y.id === e.opcoes[0]);
+      // "Tira o lixo" e "cancelar a assinatura" também são coisas a fazer.
+      if (!certo && (!a || x.data || raizes(a.nome)[0] === raiz(v))) return [];
+      return [{ acao: 'apagar', dito: nomear(x.s), ...e }];
+    });
+    if (c === 'pausar' || c === 'retomar') {
+      let t = semVerbo(inteiro).replace(/^(?:com|a|o|para)\s+/i, ''), ate = ''; const p = plano(t);
+      const m = p.match(new RegExp(`\\s*\\b(?:por|durante) ${N} (dias?|semanas?|mes|meses)\\b`)), s = p.match(/\s*\b(?:(?:por|n?)?ess?t?a semana|ate o fim da semana|(?:ate )?(?:o )?fim de semana)\b/), u = p.match(/\s*\bate\b.*$/);
+      const corte = m || s || u; if (corte) t = t.slice(0, corte.index) + t.slice(corte.index + corte[0].length);
+      if (m) ate = Regras.somar(hoje, num(m[1]) * (m[2][0] === 'd' ? 1 : m[2][0] === 's' ? 7 : 30) - 1);
+      else if (s) ate = Regras.somar(hoje, 6 - Regras.diaSemana(hoje));
+      else if (u) ate = ler(u[0].replace(/\bate\b/, ' '), hoje, agora).data || '';
+      const x = ler(t, hoje, agora), e = escolher(x.s, alvos, c, { periodo: x.periodo, tipo: x.tipo, agora });
+      if (c === 'retomar' && !e.opcoes.length) return [];
+      return [{ acao: c, dito: nomear(x.s), ...e, ...(c === 'pausar' ? { ate: ate >= hoje ? ate : Regras.somar(hoje, 6) } : {}) }];
+    }
+    // mudar: "passa o treino para as 7", "adia o dentista para sexta", "muda o banho para a noite"
+    const t = semVerbo(inteiro), p = plano(t), v = plano(limpa(inteiro)), k = [...p.matchAll(/\b(?:para|pra|pro|pras)\b/g)].at(-1), adia = /^adi/.test(v);
+    if (!k && !adia) return [];
+    const destino = (k ? p.slice(k.index) : '').replace(/^pras\b/, 'para as').replace(/^(?:pra|pro|para) (?:o |a )?/, (m) => (/^(?:pra|para) a $/.test(m) ? 'a ' : 'para ')).replace(/^(?:para|a) (?=(?:manha|tarde|noite)\b)/, 'de ').replace(new RegExp(`^para (?=${N}(?:\\s*(?:h|:|e meia|da |$|hoje)))`), 'para as ');
+    const x = ler(destino, hoje, agora), soHoje = /\b(?:so )?hoje\b/.test(p), vale = soHoje ? 'hoje' : x.soTrab || /\bdias? de trabalho\b/.test(p) ? 'trab' : /\b(?:folgas?|fins? de semana)\b/.test(p) ? 'folga' : 'todo';
+    const alvo = ler((k ? t.slice(0, k.index) : t).replace(/^(?:[oa] )?(?:hor[áa]rio|hora|dia|data|per[ií]odo|lembrete|aviso) d[eoa]s? /i, '').replace(/\bs[óo] hoje\b/i, ''), hoje, agora), e = escolher(alvo.s, alvos, c, { periodo: alvo.periodo, tipo: alvo.tipo, agora });
+    if (!x.hora && !x.data && x.periodo === undefined && !(adia && !k)) return [];
+    if (!e.opcoes.length && !IMPERATIVO.test(v)) return [];
+    const a = alvos.find((y) => y.id === e.alvo), era = a && (a.hora ? Regras.periodoDaHora(a.hora) : a.periodo ?? Regras.periodoPeloNome(a.nome));
+    // "Passa o jantar para as 8": quem já é da noite continua na noite.
+    if (x.hora && x.hora < '12:00' && era > 0 && x.periodo === undefined && !/manha|madrugada|:|\d\d\s*h/.test(destino)) { const h = dois(+x.hora.slice(0, 2) + 12) + x.hora.slice(2); if (era === 2 || h < '18:00') x.hora = h; }
+    return [{ acao: 'mudar', dito: nomear(alvo.s), ...e, hora: x.hora || '', data: adia && !k ? Regras.somar(hoje, 1) : soHoje && x.hora ? '' : x.data || '', ...(x.periodo !== undefined && !x.hora ? { periodo: x.periodo } : {}), vale }];
+  }
+
+  function pergunta(t, hoje, agora, alvos) {
+    const p = plano(t), x = ler(t, hoje, agora), data = /\bontem\b/.test(p) ? Regras.somar(hoje, -1) : x.data || hoje;
+    if (/\b(?:agua|copos?)\b/.test(p)) return { sobre: 'agua', data };
+    if (/\bpaginas?\b|\b(?:eu li|leitura)\b/.test(p)) return { sobre: 'paginas', data };
+    if (/\bcompra/.test(p)) return { sobre: 'compras' };
+    if (/\blembretes?\b/.test(p)) return { sobre: 'lembretes' };
+    if (/\bque horas\b/.test(p)) { const e = escolher(p.replace(/.*\bque horas\b(?: (?:e|eu|sao|tenho|preciso|devo|vou|que))*/, ''), alvos, 'mudar', { agora }); return { sobre: 'hora', id: e.alvo || e.opcoes[0] || '' }; }
+    return { sobre: 'dia', data, ...(x.periodo !== undefined ? { periodo: x.periodo } : {}) };
+  }
+
+  /** Tudo o que foi pedido: { pergunta } ou { itens }, com comandos (`acao`) e coisas novas na ordem em que foram ditas. */
+  function pedir(texto, hoje, agora, alvos) {
+    const itens = [];
+    for (const frase of texto.normalize('NFC').split(/[.!?;]+(?:\s+|$)|\n+/).filter((t) => t.trim())) {
+      for (const x of trechos(frase)) {
+        if (x.c === 'pergunta') return { pergunta: pergunta(x.inteiro, hoje, agora, alvos) };
+        const l = x.c ? comando(x, hoje, agora, alvos) : [];
+        itens.push(...(l.length ? l : entender(x.inteiro, hoje, agora)));
+      }
+    }
+    return { itens: itens.slice(0, 20) };
+  }
+  return { entender, dividir, nomear, pedir, parecido };
 })();

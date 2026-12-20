@@ -261,6 +261,8 @@ const Regras = (() => {
   }
   /** Quanto costuma levar: o check vem no fim, e o horário é o do começo. Sai do nome, do passo que cita a rotina ou do tema. */
   function duracao(e, i) {
+    const reais = e.marcas.filter((r) => r.item === i.id && eHora(r.ini) && eHora(r.as) && r.ini < r.as).slice(-8).map((r) => minutos(r.as) - minutos(r.ini));
+    if (reais.length >= 3) return Math.min(240, Math.round(mediana(reais))); // começo e fim ditos pela pessoa
     const n = +(String(i.nome || '').match(/(\d+)\s*min/i) || [])[1];
     if (n) return Math.min(120, n);
     const p = ['manhaTrab', 'noiteTrab', 'manhaSab', 'noiteDom'].flatMap((q) => (e.ajustes[q] || { passos: [] }).passos).find((x) => x.ligado && i.id !== DESENHO && citaRotina(x.nome, i.nome));
@@ -271,12 +273,14 @@ const Regras = (() => {
     if (!e.porDia) { e.porDia = new Map(); for (const x of e.marcas) if (eHora(x.as)) (e.porDia.get(x.data) || e.porDia.set(x.data, []).get(x.data)).push(minutos(x.as)); }
     return e.porDia.get(r.data).filter((m) => Math.abs(m - minutos(r.as)) <= 2).length >= 3;
   }
+  /** A hora do check, para a conta do começo (check − duração). Quando a pessoa disse a hora em que começou, é ela que vale. */
+  const horaDoCheck = (e, i, r) => (eHora(r.ini) ? minutos(r.ini) + duracao(e, i) : minutos(r.as));
   /** Sem hora escolhida: a hora de costume nos últimos dias do mesmo tipo, a partir de quatro checks parecidos. Esta gera lembrete. */
   function horaCostume(e, i, data) {
     if (i.hora || i.horaTrab || i.depois || !segueChecks(i) || coposDe(i) || (!trabalha(e, data) && horaNaLista(e, i, data))) return '';
     const cache = e.aprendidas || (e.aprendidas = new Map()), chave = [i.id, data, 'costume'].join('|');
     if (cache.has(chave)) return cache.get(chave);
-    const l = e.marcas.filter((r) => r.item === i.id && eHora(r.as) && r.data < data && r.data >= somar(data, -28) && trabalha(e, r.data) === trabalha(e, data) && !deUmaVez(e, r)).sort((a, b) => (a.data < b.data ? 1 : -1)).slice(0, 8).map((r) => minutos(r.as));
+    const l = e.marcas.filter((r) => r.item === i.id && eHora(r.as) && r.data < data && r.data >= somar(data, -28) && trabalha(e, r.data) === trabalha(e, data) && !deUmaVez(e, r)).sort((a, b) => (a.data < b.data ? 1 : -1)).slice(0, 8).map((r) => horaDoCheck(e, i, r));
     const m = l.length >= 4 ? mediana(l) : 0, h = m && mediana(l.map((x) => Math.abs(x - m))) <= 45 ? emHora(Math.max(0, Math.round((m - duracao(e, i)) / 5) * 5)) : '';
     const vale = noSeuPeriodo(i, h) ? h : '';
     cache.set(chave, vale);
@@ -296,7 +300,7 @@ const Regras = (() => {
     const ideal = minutos(base);
     let h = ideal, fora = [], certos = 0;
     for (const r of l) {
-      const c = minutos(r.as);
+      const c = horaDoCheck(e, i, r);
       if (c >= h - 20 && c <= h + dura + 15) {
         fora = []; certos = c - dura <= h + 5 ? certos + 1 : 0;
         if (h > ideal && certos >= VEZES_IDEAL) { h = Math.max(ideal, h - PASSO_IDEAL); certos = 0; }
@@ -734,8 +738,8 @@ const Regras = (() => {
         const v = marcaDe(e, p, d, !noite);
         if (v === '-' || (!v && !p.ligado)) continue;
         if (!eHora(v) || minutos(v) < antes) { vale = false; continue; } // sem hora ou fora de ordem, não dá para saber onde o próximo começou
-        const dura = minutos(v) - antes;
-        if (vale && dura >= 1 && dura <= 120) (l[p.id] = l[p.id] || []).push(dura);
+        const x = ((e.diario.get(d) || {}).inicios || {})[p.id], ini = x && x.ate === v ? x.de : '', dito = eHora(ini) && ini < v, dura = minutos(v) - (dito ? minutos(ini) : antes); // `inicios` = a hora em que a pessoa disse que começou
+        if ((vale || dito) && dura >= 1 && dura <= 120) (l[p.id] = l[p.id] || []).push(dura);
         antes = minutos(v); vale = true;
       }
     }

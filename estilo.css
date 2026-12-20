@@ -279,6 +279,7 @@ ol { margin: 0; padding-left: 22px; } li::marker { font-family: var(--destaque);
 .entendido { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--carta); }
 .entendido .nome { display: flex; gap: 4px; } .entendido .nome button { flex: none; width: 44px; height: 44px; margin-right: -8px; display: grid; place-items: center; }
 .entendido .par > * { flex-basis: 84px; } .entendido .par.alta > :first-child { flex-basis: 100%; }
+.entendido .nome > b { flex: 1; align-self: center; font: 700 16px/1.2 var(--destaque); } .resposta { margin: 0; padding: 0; list-style: none; } .resposta li { padding: 8px 0; border-top: 1px solid var(--linha); overflow-wrap: anywhere; } .resposta li:first-child { border-top: 0; }
 .rapido { display: flex; align-items: center; gap: 8px; min-height: 52px; border-top: 1px solid var(--linha); } .rapido:first-child { border-top: 0; }
 .rapido input { flex: 1; height: 44px; border: 0; background: none; font-size: 16px; } .rapido input::placeholder { color: var(--fraca); opacity: 1; }
 .rapido .ok { padding: 0 14px; height: 40px; border-radius: 12px; font-weight: 500; background: var(--acao); color: var(--sobre-acao); }
