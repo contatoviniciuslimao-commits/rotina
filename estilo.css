@@ -98,13 +98,7 @@ h1 { font-size: 48px; margin: 12px 0 10px; }
 .humor { margin: 8px 0; }
 .carta.humor h2 { margin: 0; }
 
-/* A seguir, feitas e mais opções */
-.seguir { display: flex; align-items: center; margin-top: 6px; padding: 0 12px; min-height: 52px; border-radius: 12px; background: var(--ladrilho); }
-.seguir .abrir { flex: 1; text-align: left; padding: 8px 0; }
-.seguir small { display: block; font-size: 12px; line-height: 1.2; color: var(--limao); }
-.seguir b { display: block; font: 700 16px/1.2 var(--destaque); overflow-wrap: anywhere; margin-top: 1px; }
-.seguir .hora { font: 700 16px/1 var(--destaque); padding-left: 10px; }
-.seguir .marca i { border-color: var(--papel); }
+/* Feitas e mais opções */
 summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font-weight: 500; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; width: 8px; height: 8px; margin: 0 5px 4px auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -147,8 +141,17 @@ summary::after { content: ""; width: 8px; height: 8px; margin: 0 5px 4px auto; b
 .usar { min-height: 32px; padding: 0 6px; font-weight: 500; color: var(--tinta); text-decoration: underline; text-underline-offset: 4px; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* Horário na linha: tocar abre o ajuste rápido */
+button.hora { flex: none; min-width: 44px; min-height: 44px; margin-right: -6px; display: grid; place-items: center end; }
+button.hora i { font-style: normal; padding: 8px 9px; border: 1px solid var(--linha); border-radius: 10px; background: var(--campo); color: var(--tinta); } button.hora:active i { background: var(--linha); }
+button.hora .prevista { border-style: dashed; color: var(--fraca); background: none; }
+.feita button.hora i { color: var(--fraca); background: none; } .passo-dia button.hora { margin-right: 0; }
+.ajuste { display: flex; gap: 6px; align-items: stretch; } .ajuste button { flex: 1 1 0; min-height: 56px; border-radius: 12px; border: 1px solid var(--linha); background: var(--carta); font: 700 16px/1 var(--destaque); } .ajuste button:active { background: var(--linha); }
+.ajuste .campo { flex: 0 0 118px; height: 56px; padding: 0 4px; font: 700 24px/1 var(--destaque); text-align: center; } .ajuste .campo::-webkit-date-and-time-value { text-align: center; } .ajuste .campo::-webkit-calendar-picker-indicator { display: none; }
+.curta .passo-opcoes { display: none; } .curta .passo { padding-top: 8px; border: 0; }
+.depois-da-lista { margin-top: 18px; } .depois-da-lista:empty { display: none; } .depois-da-lista > * { margin-bottom: 6px; } .lista > .painel { margin-top: 18px; padding-block: 2px 8px; } .lista > #registros { margin-top: 24px; }
+
 /* Registro do dia e relatório */
-.lista > #registros { margin-top: 0; }
 .momentos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 24px; }
 .momentos button { display: grid; align-content: center; justify-items: start; gap: 1px; min-height: 54px; padding: 6px 12px; border-radius: 12px; background: var(--carta); text-align: left; font-size: 13px; line-height: 1.25; }
 .momentos span { font-size: 13px; white-space: nowrap; }
@@ -200,6 +203,8 @@ textarea.campo { height: auto; padding: 10px 12px; resize: none; line-height: 1.
 .lista > h2, .simples h2 { display: flex; justify-content: space-between; align-items: end; margin: 24px 0 8px; }
 .lista > h2:first-child { margin-top: 0; }
 h2 span { font: 500 14px/1.4 var(--texto); text-transform: none; color: var(--fraca); }
+.periodos { margin-bottom: 10px; } .periodos button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.periodos i { font-style: normal; font-size: 12px; min-width: 20px; padding: 1px 5px; border-radius: 10px; border: 1px solid currentColor; }
 .periodo { font-size: 12px; font-weight: 500; text-transform: uppercase; color: var(--fraca); margin: 12px 0 6px; }
 .carta { display: grid; gap: 6px; }
 .linha, .caixa, .vazio { background: var(--carta); border-radius: 14px; padding: 0 14px; }
