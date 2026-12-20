@@ -623,7 +623,7 @@ const Regras = (() => {
   /** O passo cita esta rotina? Vale o nome inteiro dela, sem a quantidade: "Treinar e alongar" cita "Alongar 10 minutos". */
   function citaRotina(passo, rotina) {
     const limpo = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), nome = limpo(rotina), curto = nome.replace(/ \d.*$/, '');
-    if (ehExercicio(rotina) && /^(?:(?:fazer|meu|o) )*(?:exercicios?|exercitar|treinos?|treinar|malhar)$/.test(curto)) return ehExercicio(passo); // "Fazer exercício" é o passo "Treinar e alongar"
+    if (ehExercicio(rotina) && /^(?:(?:fazer|meu|o) )*(?:exercicios?|exercitar|treinos?|treinar|malhar|calistenia)$/.test(curto)) return ehExercicio(passo); // "Fazer exercício" é o passo "Treinar e alongar"
     return !!nome && (' ' + limpo(passo) + ' ').includes(' ' + curto + ' ');
   }
   const ehExercicio = (nome) => /\b(?:exercicios?|exercitar|trein(?:o|os|ar)|malhar|musculacao|academia|calistenia)\b/.test(semAcento(nome));

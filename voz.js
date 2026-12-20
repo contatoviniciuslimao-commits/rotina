@@ -165,7 +165,7 @@ const Voz = (() => {
     return saida.slice(0, 20);
   }
   // ---------- comandos: marcar, anotar, mudar, pausar, apagar e perguntar ----------
-  const IRREGULAR = { li: 'ler', ler: 'ler', lendo: 'ler', leitura: 'ler', leituras: 'ler', ducha: 'banh', chuveiro: 'banh', malhei: 'trein', malhar: 'trein', exercitei: 'trein', exercicio: 'trein', exercicios: 'trein', fiz: 'faz', fazer: 'faz', feito: 'faz', fui: 'ir', ir: 'ir' };
+  const IRREGULAR = { li: 'ler', ler: 'ler', lendo: 'ler', leitura: 'ler', leituras: 'ler', ducha: 'banh', chuveiro: 'banh', malhei: 'trein', malhar: 'trein', exercitei: 'trein', exercicio: 'trein', exercicios: 'trein', calistenia: 'trein', fiz: 'faz', fazer: 'faz', feito: 'faz', fui: 'ir', ir: 'ir' };
   const VAZIAS = new Set('o a os as um uma uns umas de do da dos das no na nos nas em e ao com por para pra pro que eu me meu minha meus minhas ja hoje ontem agora aqui hora horas minuto minutos min pagina paginas copo copos mais so la de'.split(' '));
   const LEVES = new Set(['tom', 'faz', 'ir', 'compr', 'pass']);
   /** "Tomei", "tomar" e "tomando" viram a mesma raiz; "treino" e "treinei" também. */
