@@ -341,7 +341,7 @@ let seguindo = '';
 const abertas = new Set();
 function feitas(nome, l, data, texto = '') {
   if (!l.length) return '';
-  return `<details class="feitas" data-d="${nome}"${abertas.has(nome) ? ' open' : ''}><summary>${texto ? '' : svg('ok')}${l.length} ${texto || (l.length === 1 ? 'feita' : 'feitas')}</summary>${carta(l.map((i) => linha(i, data, { ajusta: true })))}</details>`;
+  return `<details class="feitas" data-d="${nome}"${abertas.has(nome) ? ' open' : ''}><summary>${texto ? '' : svg('ok')}${l.length} ${texto || (l.length === 1 ? 'feita' : 'feitas')}</summary>${texto ? '' : '<p class="legenda">Fez em outra hora? Toque no horário para corrigir.</p>'}${carta(l.map((i) => linha(i, data, { ajusta: true })))}</details>`;
 }
 document.addEventListener('toggle', (e) => { const n = e.target.dataset?.d; if (n) abertas[e.target.open ? 'add' : 'delete'](n); }, true);
 
@@ -468,10 +468,11 @@ function folgaTexto(c, limite, tolera) {
   if (c.folga < 0 && -c.folga <= tolera) return `Passa ${minutosTexto(-c.folga)} da saída, às ${limite}, dentro da sua tolerância de ${tolera} min.`;
   return c.folga > 0 ? `Sobram ${minutosTexto(c.folga)} até a saída, às ${limite}.` : c.folga < 0 ? `<span class="erro">Passa ${minutosTexto(-c.folga)} da saída, às ${limite}.</span>` : `Termina em cima da saída, às ${limite}, sem nenhuma folga.`;
 }
+const passoFeito = (p) => !!p.marca && p.marca !== '-';
 /** A hora do passo: tocar abre o ajuste dos minutos ou, depois de marcado, o da hora em que foi feito. */
 function horaDoPasso(p, qual) {
   const h = eHora(p.marca) ? p.marca : p.em;
-  return p.ligado === 'registro' || (dia < hoje && !eHora(p.marca)) ? `<span class="hora">${h}</span>` : `<button type="button" class="hora" data-a="ajustarPasso" data-id="${esc(p.id)}" data-lista="${qual}" aria-label="Ajustar ${esc(p.nome)}, ${h}"><i>${h}</i></button>`;
+  return p.ligado === 'registro' || (dia < hoje && !passoFeito(p)) ? `<span class="hora">${h}</span>` : `<button type="button" class="hora" data-a="ajustarPasso" data-id="${esc(p.id)}" data-lista="${qual}" aria-label="Ajustar ${esc(p.nome)}, ${h}"><i>${h}</i></button>`;
 }
 /** A manhã ou a noite que está acontecendo agora: fica aberta no topo do checklist. */
 function vivas() {
@@ -669,7 +670,7 @@ function miniPersonagem(j) {
   return `<button type="button" class="palco mini" data-a="aba" data-id="nivel" aria-label="Seu personagem${titulo && ' está ' + titulo}. Ver nível">${imagens}</button>`;
 }
 
-const linhaDentes = (per, x) => `<div class="linha${x.marca ? ' feita' : ''}">${marca('dentes', per, !!x.marca, 'Concluir Escovar os dentes')}<div class="abrir"><b>Escovar os dentes</b><small>${per === 'manha' ? 'De manhã' : 'À noite'}</small></div>${eHora(x.marca) ? `<span class="hora">${x.marca}</span>` : ''}</div>`;
+const linhaDentes = (per, x) => `<div class="linha${x.marca ? ' feita' : ''}">${marca('dentes', per, !!x.marca, 'Concluir Escovar os dentes')}<div class="abrir"><b>Escovar os dentes</b><small>${per === 'manha' ? 'De manhã' : 'À noite'}</small></div>${x.marca ? `<button type="button" class="hora" data-a="horaDentes" data-id="${per}" aria-label="Corrigir a hora de Escovar os dentes"><i>${eHora(x.marca) ? x.marca : 'Hora'}</i></button>` : ''}</div>`;
 
 const PERIODOS = [['Manhã', 'da manhã', 'a manhã'], ['Tarde', 'da tarde', 'a tarde'], ['Noite', 'da noite', 'a noite']];
 /** O período escolhido nas abas. Sem escolha, vale o de agora. */
@@ -1043,12 +1044,19 @@ function desenharFolha() {
     ${f.id ? '' : `<div class="segmento">${Object.entries(TIPOS).map(([k, t]) => `<button type="button" id="cat-${k}" data-a="categoria" data-id="${k}" aria-pressed="${k === nomeTipo}">${t}</button>`).join('')}</div>`}
     <label class="rotulo">Nome<input class="campo" id="f-nome" name="nome" maxlength="120" required autocomplete="off" enterkeyhint="done" value="${esc(f.nome)}" placeholder="${rot ? 'Ex.: Alongar 10 minutos' : avulso ? 'Ex.: Comprar desodorante' : 'Ex.: Pagar a internet'}"></label>
     ${f.id && pausada(f) ? `<button type="button" class="botao leve" data-a="retomar">Pausada até ${dataCurta(pausada(f).ate)}. Voltar agora</button>` : ''}
+    ${f.id ? feitaNaFicha(f) : ''}
     ${vista}
     ${f.id && rot && f.id !== Regras.DESENHO && !Regras.coposDe(f) && !Regras.paginasDe(f) ? `<button type="button" class="trocar" data-a="menorDaFolha">${f.menor ? `Por enquanto: ${esc(f.menor.texto)}` : 'Usar uma versão menor por enquanto'}</button>` : ''}
     <details class="mais"${maisAberto ? ' open' : ''}><summary>Mais opções</summary><div>${resto}</div></details>
     ${!f.id && retomado ? `<button type="button" class="botao risco" data-a="descartar">Descartar rascunho</button>` : ''}
     <div class="rodape"><p class="erro" id="f-erro" role="alert"></p><button class="botao">Salvar</button></div></form>`;
   if (foco) document.getElementById(foco)?.focus();
+}
+/** Na ficha de algo já feito no dia aberto, a hora em que foi feito, com o caminho para corrigir. */
+function feitaNaFicha(f) {
+  const i = dados.registros[f.id]; if (aba !== 'hoje' || !i || Regras.coposDe(i) || Regras.paginasDe(i) || !Regras.feito(estado, i, dia)) return '';
+  const as = Regras.marcadaAs(estado, i, dia);
+  return `<button type="button" class="botao leve" data-a="horaDaFicha">${as ? `Feita às ${as}. Mudar a hora` : 'Feita. Dizer a hora'}</button>`;
 }
 const ondeTexto = (p) => (p === undefined ? 'O app põe onde você costuma fazer.' : `Aparece na aba ${PERIODOS[p][0]}, mesmo sem horário.`);
 /** Passa o que está nos campos para o rascunho. */
@@ -1124,11 +1132,12 @@ function mostrarOnde(id) {
 }
 
 let relogioAviso = 0, desfazer = null;
-function avisar(t, volta, rotulo = 'Desfazer') {
+function avisar(t, volta, rotulo = 'Desfazer', hora = '') {
   desfazer = volta || null;
-  $('#aviso').innerHTML = `<span>${esc(t)}</span>${volta ? `<button type="button" data-a="desfazer">${rotulo}</button>` : '<span></span>'}`;
+  $('#aviso').classList.toggle('com-hora', !!hora);
+  $('#aviso').innerHTML = `<span>${esc(t)}</span>${hora ? `<button type="button" data-a="ajustarHora" data-id="${esc(hora)}">Fiz em outra hora</button>` : ''}${volta ? `<button type="button" data-a="desfazer">${rotulo}</button>` : '<span></span>'}`;
   $('#aviso').classList.add('on');
-  clearTimeout(relogioAviso); relogioAviso = setTimeout(() => $('#aviso').classList.remove('on'), volta ? 6000 : 3500);
+  clearTimeout(relogioAviso); relogioAviso = setTimeout(() => $('#aviso').classList.remove('on'), hora ? 9000 : volta ? 6000 : 3500);
 }
 
 // ---------- ações ----------
@@ -1393,12 +1402,14 @@ const mudouPara = (nova, antes, ideal) => (ideal && nova === ideal ? ` Você che
 const abrirMenor = (i) => abrirFolha({ id: 'n:' + i.id, tipo: 'menor', item: i.id, nome: i.nome, texto: i.menor?.texto || '', volta: !!i.menor });
 const ACOES = {
   ajustarHora(id) {
+    $('#aviso').classList.remove('on');
     const i = dados.registros[id], feito = Regras.feito(estado, i, dia), d = new Date(), agora = `${dois(d.getHours())}:${dois(Math.floor(d.getMinutes() / 5) * 5)}`;
     abrirFolha({ id: 'h:' + id, tipo: 'hora', item: id, data: dia, nome: i.nome, feito, segue: !i.fixa, h: (feito && Regras.marcadaAs(estado, i, dia)) || Regras.horaDe(estado, i, dia) || Regras.horaPrevista(estado, i, dia) || agora });
   },
+  horaDentes(per) { const m = doDiario(dia).passos['dentes:' + per]; abrirFolha({ id: 'h:dentes:' + per, tipo: 'hora', passo: 'dentes:' + per, data: dia, nome: 'Escovar os dentes', feito: true, h: eHora(m) ? m : per === 'manha' ? '07:00' : '22:00' }); },
   ajustarPasso(id, b) {
     const lista = b.dataset.lista, p = (lista.startsWith('manha') ? Regras.manhaDoDia : Regras.noiteDoDia)(estado, dia).passos.find((x) => x.id === id);
-    if (eHora(p.marca)) return abrirFolha({ id: 'h:' + id, tipo: 'hora', passo: id, desenho: p.ligado === 'desenho', data: dia, nome: p.nome, feito: true, h: p.marca });
+    if (passoFeito(p)) return abrirFolha({ id: 'h:' + id, tipo: 'hora', passo: id, desenho: p.ligado === 'desenho', data: dia, nome: p.nome, feito: true, h: eHora(p.marca) ? p.marca : p.em });
     abrirFolha({ id: 'p:' + id, tipo: 'minutos', lista, passo: id, nome: p.nome, min: estado.ajustes[lista].passos.find((x) => x.id === id).min });
   },
   somar(n) {
@@ -1423,7 +1434,7 @@ const ACOES = {
       // Some da lista ao concluir (atrasada ou aba Tarefas): oferece desfazer.
       const some = id !== Regras.DESENHO;
       const nova = on && prox && Regras.horaPlano(estado, i, prox)[0], mudou = (nova && nova !== antes ? mudouPara(nova, antes, Regras.horaBase(estado, i, prox)) : '') + (on && data === hoje ? seguintes(id) : '') + (on ? estado.itens.filter((x) => x.espera === id && x.repete.tipo !== 'nunca').map((x) => ` "${x.nome}" começa agora.`).join('') : '');
-      if (on && (xp || some)) avisar((some ? `"${i.nome}" concluída. ` : '') + xp + (xp && mudou && !xp.endsWith('!') ? '.' : '') + mudou, some ? volta : null);
+      if (on && (xp || some)) avisar((some ? `"${i.nome}" concluída. ` : '') + xp + (xp && mudou && !xp.endsWith('!') ? '.' : '') + mudou, some ? volta : null, 'Desfazer', data === dia && !Regras.coposDe(i) && !Regras.paginasDe(i) ? id : '');
     });
   },
   anotar(id, b) {
@@ -1566,6 +1577,7 @@ const ACOES = {
     guardarRascunho(i.id); folha.close();
     avisar('De volta à rotina.', gravar({ ...i, pausas: i.pausas.map((p) => (p.ate >= hoje ? { ...p, ate: ontem } : p)).filter((p) => p.de <= p.ate) }));
   },
+  horaDaFicha() { const { id } = rascunho; fecharFolha(); ACOES.ajustarHora(id); },
   menorDaFolha() { const i = dados.registros[rascunho.id]; folha.close(); abrirMenor(i); },
   idealDeVolta() { const i = dados.registros[rascunho.item]; folha.close(); avisar('De volta ao ideal.', gravar({ ...i, menor: null })); },
   editar(id) { abrirFolha(guardados[id] || { data: '', inicio: hoje, antes: 0, ...dados.registros[id] }, !!guardados[id]); },
