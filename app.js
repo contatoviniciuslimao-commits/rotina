@@ -5,7 +5,7 @@ const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const ICONE = {
-  ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', fechar: '<path d="M6 6l12 12M18 6L6 18"/>', sobe: '<path d="M6 15l6-6 6 6"/>', desce: '<path d="M6 9l6 6 6-6"/>', lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', antes: '<path d="M15 5l-7 7 7 7"/>', depois: '<path d="M9 5l7 7-7 7"/>',
+  ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', mais: '<path d="M12 5v14M5 12h14"/>', voz: '<path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>', fechar: '<path d="M6 6l12 12M18 6L6 18"/>', sobe: '<path d="M6 15l6-6 6 6"/>', desce: '<path d="M6 9l6 6 6-6"/>', lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', antes: '<path d="M15 5l-7 7 7 7"/>', depois: '<path d="M9 5l7 7-7 7"/>',
   hoje: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', rotina: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
   tarefas: '<path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6.500h8M12 13.500h8M12 20.500h8"/>', nivel: '<path d="M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.800z"/>', ajustes: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.500"/><circle cx="8" cy="16" r="2.500"/>',
 };
@@ -213,7 +213,7 @@ function desenhar(deFora) {
   const tela = $('#tela');
   tela.className = !entrar && aba === 'hoje' ? 'hoje-tela' : '';
   tela.innerHTML = entrar ? telaEntrar() : { hoje: telaHoje, rotina: telaRotina, tarefas: telaTarefas, nivel: telaNivel, relatorio: telaRelatorio, adiados: telaAdiados, ajustes: telaAjustes }[aba]();
-  $('#abas').hidden = entrar; $('#novo').hidden = entrar || ['ajustes', 'nivel', 'relatorio', 'adiados'].includes(aba);
+  $('#abas').hidden = entrar; $('#falar').hidden = $('#novo').hidden = entrar || ['ajustes', 'nivel', 'relatorio', 'adiados'].includes(aba);
   $('#abas').innerHTML = [['hoje', 'Hoje'], ['rotina', 'Rotina'], ['tarefas', 'Tarefas'], ['nivel', 'Nível'], ['ajustes', 'Ajustes']]
     .map(([a, t]) => `<button type="button" data-a="aba" data-id="${a}"${a === aba || (a === 'nivel' && ['relatorio', 'adiados'].includes(aba)) ? ' aria-current="page"' : ''}>${svg(a)}${t}</button>`).join('');
   if (foco) $(foco)?.focus({ preventScroll: true });
@@ -338,9 +338,9 @@ let seguindo = '';
 
 // O que já foi feito vira uma linha só, que abre com um toque.
 const abertas = new Set();
-function feitas(nome, l, data) {
+function feitas(nome, l, data, texto = '') {
   if (!l.length) return '';
-  return `<details class="feitas" data-d="${nome}"${abertas.has(nome) ? ' open' : ''}><summary>${svg('ok')}${l.length} ${l.length === 1 ? 'feita' : 'feitas'}</summary>${carta(l.map((i) => linha(i, data, { ajusta: true })))}</details>`;
+  return `<details class="feitas" data-d="${nome}"${abertas.has(nome) ? ' open' : ''}><summary>${texto ? '' : svg('ok')}${l.length} ${texto || (l.length === 1 ? 'feita' : 'feitas')}</summary>${carta(l.map((i) => linha(i, data, { ajusta: true })))}</details>`;
 }
 document.addEventListener('toggle', (e) => { const n = e.target.dataset?.d; if (n) abertas[e.target.open ? 'add' : 'delete'](n); }, true);
 
@@ -684,7 +684,8 @@ function telaHoje() {
   const metas = Regras.metasDoDia(estado, dia), ontem = Regras.somar(dia, -1);
   const sobra = dia === hoje && metas.length < 3 ? Regras.metasDoDia(estado, ontem).find((m) => !m.feita && !m.levada) : null;
   const itens = Regras.doDia(estado, dia).sort(porHora);
-  const rotina = itens.filter((i) => i.categoria === 'rotina' && i.id !== Regras.DESENHO), tarefas = itens.filter((i) => i.categoria === 'tarefa');
+  const rotina = itens.filter((i) => i.categoria === 'rotina' && i.id !== Regras.DESENHO), tarefas = itens.filter((i) => i.categoria === 'tarefa' && !(i.avulso && dia === hoje));
+  const lembretes = dia === hoje ? lembretesAbertos() : [];
   // O que não tem hora entra no período previsto, quando há previsão.
   const prevista = new Map(dia < hoje ? [] : rotina.filter((i) => !i.hora && !Regras.feito(estado, i, dia)).map((i) => [i.id, Regras.horaPrevista(estado, i, dia)]).filter(([, h]) => h)), horaOu = (i) => i.hora || prevista.get(i.id) || ['00:00', '12:00', '18:00'][Regras.periodoPeloNome(i.nome)] || '';
   rotina.sort((a, b) => (horaOu(a) || '99').localeCompare(horaOu(b) || '99') || (a.depois?.de === b.id) - (b.depois?.de === a.id) || porHora(a, b));
@@ -692,7 +693,7 @@ function telaHoje() {
   const atrasos = dia === hoje ? estado.itens.map((i) => [i, Regras.atrasada(estado, i, hoje)]).filter(([i, d]) => d && !tarefas.includes(i)).sort((a, b) => a[1].localeCompare(b[1])) : [];
   // Enquanto a manhã ou a noite acontece, o passo da lista já pede a rotina que ele cita.
   const viva = vivas(), noTrabalho = Regras.trabalha(estado, dia), abertosNaLista = [viva.manha && Regras.manhaDoDia(estado, dia), null, viva.noite && Regras.noiteDoDia(estado, dia)].map((x) => x || { passos: [] }).map((x) => x.passos.filter((p) => !p.marca).map((p) => p.nome));
-  const naLista = (i, p) => p !== 1 && !Regras.coposDe(i) && !Regras.paginasDe(i) && (abertosNaLista[p] || []).some((n) => Regras.citaRotina(n, i.nome));
+  const naLista = (i, p) => i.periodo === undefined && p !== 1 && !Regras.coposDe(i) && !Regras.paginasDe(i) && (abertosNaLista[p] || []).some((n) => Regras.citaRotina(n, i.nome));
   // O check dos dentes que nenhuma lista do dia pede.
   const dentes = Object.entries(Regras.dentesDoDia(estado, dia) || {}).filter(([, x]) => x?.extra), limpos = dentes.filter(([, x]) => x.marca);
   const contam = rotina.filter((i) => !Regras.naoConta(estado, i, dia)), total = contam.length + dentes.length, prontos = contam.filter(ok).length + limpos.length;
@@ -704,7 +705,7 @@ function telaHoje() {
     const grupos = [['', abertas.filter((i) => dele(i) === null), meus.filter(([q]) => p === 2 || q !== 'manha' || p === 0)],
       ...[0, 1].map((q) => ['Ficou ' + PERIODOS[q][1], abertas.filter((i) => dele(i) === q), q === 0 && p === 1 ? meus.filter(([x]) => x === 'manha') : []])].filter(([, a, b]) => a.length + b.length);
     const saiu = rotina.some((i) => dele(i) === p), n = abertas.filter((i) => !i.opcional && !onde.get(i.id).perdida).length + meus.filter(([, x]) => !x.marca).length + abertosNaLista[p].length;
-    return { grupos, feitas: aqui.filter(ok), saiu, n, perdidas: abertas.filter((i) => onde.get(i.id).perdida).length };
+    return { grupos, feitas: aqui.filter(ok), saiu, n, perdidas: abertas.filter((i) => onde.get(i.id).perdida).length, juntas: aqui.filter((i) => !ok(i) && naLista(i, p)) };
   }), atual = abas[sel];
   const cartao = sel === 0 ? cartaoManha() : sel === 2 ? cartaoNoite() : '', cartaoVivo = sel === 0 ? viva.manha : sel === 2 && viva.noite;
   seguindo = dia === hoje ? momentoDaTela() : '';
@@ -725,7 +726,8 @@ function telaHoje() {
     ${cartaoVivo ? cartao : ''}
     ${atual.grupos.map(([t, l, d]) => (t ? `<p class="periodo">${t}</p>` : '') + carta([...l.map((i) => linha(i, dia, { ajusta: true, perdida: onde.get(i.id).perdida })), ...d.map(([p, x]) => linhaDentes(p, x))])).join('')}
     ${total && !atual.grupos.length && !cartaoVivo ? `<div class="carta"><p class="vazio">${atual.saiu ? `O que ficou ${PERIODOS[sel][1]} passou para ${PERIODOS[Math.max(sel + 1, agora)][2]}.` : atual.feitas.length ? `Tudo feito. ${PERIODOS[sel][0]} completa.` : `Nada marcado para ${PERIODOS[sel][2]}.`}</p></div>` : ''}
-    ${feitas('rotina', atual.feitas, dia)}
+    ${feitas('juntas', atual.juntas, dia, atual.juntas.length === 1 ? 'já está na lista acima' : 'já estão na lista acima')}${feitas('rotina', atual.feitas, dia)}
+    ${total ? `<button type="button" class="mais-um" data-a="novo" data-id="rotina">${svg('mais')}Adicionar ${['na manhã', 'na tarde', 'na noite'][sel]}</button>` : ''}
     ${total ? '' : `<div class="carta"><p class="vazio">Nada na rotina deste dia.<button type="button" data-a="novo" data-id="rotina">Adicionar à rotina</button></p></div>`}
     ${sugestaoDeHoje()}
     <div class="depois-da-lista">${cartaoVivo ? '' : total ? cartao : cartaoManha() + cartaoNoite()}</div></div>
@@ -737,6 +739,9 @@ function telaHoje() {
       ${sobra ? `<button type="button" class="trazer" data-a="trazer" data-id="${esc(sobra.id)}">Ficou de ontem: <b>${esc(sobra.texto)}</b>. Trazer para hoje</button>` : ''}
     </div></div>
     ${atrasos.length ? `<div class="bloco urgente"><h2>Atrasadas<strong aria-label="${atrasos.length} ${atrasos.length === 1 ? 'atrasada' : 'atrasadas'}">${atrasos.length}</strong></h2>${carta(atrasos.map(([i, d]) => linha(i, d, { atraso: d })))}</div>` : ''}
+    ${dia === hoje ? `<div class="bloco contorno"><h2>Lembretes${lembretes.length ? `<span>${lembretes.length}</span>` : ''}</h2>
+      <div class="carta">${lembretes.slice(0, 6).map(linhaLembrete).join('')}<form class="rapido" data-f="lembrete"><input id="lembrete-novo" name="texto" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Novo lembrete" placeholder="Ex.: Comprar desodorante"><button class="ok">Adicionar</button></form></div>
+      ${lembretes.length > 6 ? `<button type="button" class="mais-um" data-a="aba" data-id="tarefas">Ver os ${lembretes.length} lembretes</button>` : ''}</div>` : ''}
     <div class="bloco inverso"><h2>Tarefas${tarefas.length ? conta(tarefas, dia) : ''}</h2>
     ${faltam.length ? carta(faltam.map((i) => linha(i, dia, { ajusta: true }))) : ''}${feitas('tarefas', tarefas.filter(ok), dia)}
     ${tarefas.length ? '' : `<div class="carta"><p class="vazio">Nenhuma tarefa para este dia.<button type="button" data-a="novo" data-id="tarefa">Adicionar tarefa</button></p></div>`}</div>
@@ -764,6 +769,9 @@ function telaRotina() {
     : `<div class="carta"><p class="vazio">Sua rotina ainda está vazia. Comece pelo que você faz ao acordar.<button type="button" data-a="novo" data-id="rotina">Adicionar à rotina</button></p></div>`}</section>`;
 }
 
+/** Lembretes em aberto: os com aviso primeiro, depois os guardados sem data. Os vencidos já estão em Atrasadas. */
+const lembretesAbertos = () => estado.itens.filter((i) => ehLembrete(i) && !Regras.feito(estado, i, i.data) && !(i.data && i.data < hoje)).sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || porHora(a, b));
+const linhaLembrete = (i) => linha(i, i.data, { detalhe: i.data ? `Aviso ${quando(i.data)}` : '' });
 function telaTarefas() {
   return `<section class="simples">${topo(hoje)}<h1>Tarefas</h1><input class="campo" id="busca" type="search" placeholder="Buscar tarefa" aria-label="Buscar tarefa" autocomplete="off" value="${esc(busca)}"><div id="achados">${listaTarefas()}</div></section>`;
 }
@@ -771,7 +779,7 @@ function listaTarefas() {
   const limpo = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const todas = estado.itens.filter((i) => i.categoria === 'tarefa' && limpo(i.nome).includes(limpo(busca)));
   const unicas = todas.filter((i) => i.repete.tipo === 'nunca'), ok = (i) => Regras.feito(estado, i, i.data);
-  const abertas = unicas.filter((i) => !ok(i)).sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || porHora(a, b));
+  let abertas = unicas.filter((i) => !ok(i)).sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || porHora(a, b));
   const repetem = todas.filter((i) => i.repete.tipo !== 'nunca').map((i) => {
     const atraso = Regras.atrasada(estado, i, hoje);
     return { i, d: atraso || Regras.proximaOcorrencia(i, hoje), atraso };
@@ -779,7 +787,9 @@ function listaTarefas() {
   const feitas = unicas.filter(ok).sort((a, b) => dados.registros[Regras.idFeito(b.id, b.data)].atualizado - dados.registros[Regras.idFeito(a.id, a.data)].atualizado).slice(0, 30);
   if (!todas.length) return `<div class="carta"><p class="vazio">${busca ? 'Nenhuma tarefa com esse nome.' : 'Nenhuma tarefa ainda. Anote a primeira, com ou sem data.<button type="button" data-a="novo" data-id="tarefa">Adicionar tarefa</button>'}</p></div>`;
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
-  return (abertas.length ? `<h2>Para fazer<span>${abertas.length}</span></h2>` + carta(abertas.map((i) => linha(i, i.data, i.data && i.data < hoje ? { atraso: i.data } : { detalhe: i.data ? cap(quando(i.data)) : 'Sem data' }))) : '')
+  const avulsos = abertas.filter(ehLembrete); abertas = abertas.filter((i) => !ehLembrete(i));
+  return (avulsos.length ? `<h2>Lembretes<span>${avulsos.length}</span></h2>` + carta(avulsos.map((i) => (i.data && i.data < hoje ? linha(i, i.data, { atraso: i.data }) : linhaLembrete(i)))) : '')
+    + (abertas.length ? `<h2>Para fazer<span>${abertas.length}</span></h2>` + carta(abertas.map((i) => linha(i, i.data, i.data && i.data < hoje ? { atraso: i.data } : { detalhe: i.data ? cap(quando(i.data)) : 'Sem data' }))) : '')
     + (repetem.length ? `<h2>Recorrentes<span>${repetem.length}</span></h2>` + carta(repetem.map(({ i, d, atraso }) => d ? linha(i, d, { atraso, detalhe: Regras.feito(estado, i, d) ? (d === hoje ? 'Feita hoje' : 'Feita, para ' + quando(d)) : repeticao(i) + (d === hoje ? ', hoje' : '. Próxima: ' + quando(d)) })
       : `<div class="linha"><button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b><small>${repeticao(i)}</small></button></div>`)) : '')
     + (feitas.length ? `<h2>Concluídas</h2>` + carta(feitas.map((i) => linha(i, i.data, { detalhe: '' }))) : '');
@@ -871,6 +881,7 @@ function guardarRascunho(chave, f) {
 }
 /** Fecha pelo X, por fora ou pelo gesto de voltar. */
 function fecharFolha() {
+  pararEscuta(true);
   const f = rascunho, chave = f.id || 'novo';
   if (['hora', 'minutos', 'menor', 'paginas'].includes(f.tipo)) return folha.close(); // ajuste rápido: fechar é desistir, sem rascunho
   lerFolha(); folha.close();
@@ -886,8 +897,14 @@ function abrirFolha(f, deRascunho = false) {
   lerFolha(); inicial = deRascunho ? '' : JSON.stringify(rascunho);
 }
 const abrirNovo = (categoria) => (guardados.novo ? abrirFolha(guardados.novo, true) : abrirFolha(novoItem(categoria)));
-const novoItem = (categoria) => ({ tipo: 'item', categoria, nome: '', hora: '', lembrete: true, antes: 0, data: dia < hoje ? hoje : dia, inicio: dia < hoje ? hoje : dia,
-  repete: { tipo: categoria === 'rotina' ? 'diaria' : 'nunca', cada: 1, dias: [Regras.diaSemana(dia)], dia: +dia.slice(8) } });
+/** A aba aberta na tela Hoje; fora dela, o período de agora. */
+const periodoAberto = () => (aba === 'hoje' && periodo !== null ? periodo : dia === hoje ? Regras.periodoDaHora(horaAgora()) : 0);
+/** Lembrete é a tarefa que acontece uma vez e fica em lista própria, com ou sem data. */
+const ehLembrete = (i) => i.categoria === 'tarefa' && i.repete.tipo === 'nunca' && (!!i.avulso || !i.data);
+const TIPOS = { rotina: 'Rotina', tarefa: 'Tarefa', lembrete: 'Lembrete' };
+const tipoDe = (i) => (i.categoria === 'rotina' ? 'rotina' : ehLembrete(i) ? 'lembrete' : 'tarefa');
+const novoItem = (qual) => ({ tipo: 'item', categoria: qual === 'rotina' ? 'rotina' : 'tarefa', ...(qual === 'rotina' ? { periodo: periodoAberto() } : qual === 'lembrete' ? { avulso: true } : {}), nome: '', hora: '', lembrete: true, antes: 0, data: qual === 'lembrete' ? '' : dia < hoje ? hoje : dia, inicio: dia < hoje ? hoje : dia,
+  repete: { tipo: qual === 'rotina' ? 'diaria' : 'nunca', cada: 1, dias: [Regras.diaSemana(dia)], dia: +dia.slice(8) } });
 // Apagar fica no topo: embaixo, o seletor de data e hora do aparelho abria por cima dele.
 const cabeca = (t, apagar) => `<div class="cabeca"><h2 id="folha-titulo">${t}</h2>${apagar ? `<button type="button" class="lixo" data-a="apagar" aria-label="${apagar}">${svg('lixo')}</button>` : ''}<button type="button" data-a="fechar" aria-label="Fechar">${svg('fechar')}</button></div>`;
 const opcoes = (l, v) => l.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${t}</option>`).join('');
@@ -937,6 +954,7 @@ function desenharFolha() {
     folha.innerHTML = `<form data-f="salvar-meta">${cabeca('Editar meta', 'Apagar meta')}<label class="rotulo">Meta<input class="campo" name="nome" maxlength="120" required autocomplete="off" value="${esc(f.texto)}"></label>${campoArea(f)}<div class="rodape"><button class="botao">Salvar</button></div></form>`;
     return;
   }
+  if (f.tipo === 'falar') { folha.innerHTML = folhaFalar(f); return; }
   if (f.tipo === 'hora') { folha.innerHTML = folhaHora(f); return; }
   if (f.tipo === 'minutos') { folha.innerHTML = folhaMinutos(f); return; }
   if (f.tipo === 'trabalho') {
@@ -999,6 +1017,9 @@ function desenharFolha() {
       <select class="campo" id="f-antes" name="antes" aria-label="Quando lembrar"${f.lembrete ? '' : ' hidden'}>${opcoes([[0, 'Na hora'], [5, '5 minutos antes'], [10, '10 minutos antes'], [30, '30 minutos antes'], [60, '1 hora antes'], [1440, '1 dia antes']], f.antes)}</select></div>`,
     cuida: rot && f.id !== Regras.DESENHO ? `<label class="rotulo">Muda no personagem<select class="campo" id="f-cuida" name="cuida">${opcoes([['', 'Automático, pelo nome'], ...Object.entries(CUIDADOS).map(([k, [t]]) => [k, t])], f.cuida || '')}</select></label>` : '',
   };
+  const onde = f.hora ? Regras.periodoDaHora(f.hora) : f.periodo;
+  c.periodo = rot && f.id !== Regras.DESENHO && !Regras.coposDe(f) ? `<div class="rotulo">Onde fica no dia<div class="segmento" role="group" aria-label="Onde fica no dia">${[[0, 'Manhã'], [1, 'Tarde'], [2, 'Noite'], ['', 'Livre']].map(([k, t]) => `<button type="button" id="per-${k}" data-a="quando" data-id="${k}" aria-pressed="${(onde ?? '') === k}">${t}</button>`).join('')}</div><p class="legenda" id="f-onde">${ondeTexto(onde)}</p></div>` : '';
+  const avulso = !rot && ehLembrete(f) && (f.avulso || !!f.id);
   const outras = rot ? estado.itens.filter((x) => x.categoria === 'rotina' && x.id !== f.id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) : [];
   c.depois = outras.length ? `<div class="par"><label class="rotulo">Lembrar depois de<select class="campo" id="f-depois" name="depois">${opcoes([['', 'Nenhuma'], ...outras.map((x) => [esc(x.id), esc(x.nome)])], f.depois?.de || '')}</select></label>
     <label class="rotulo" id="f-depois-tempo"${f.depois ? '' : ' hidden'}>Quanto tempo depois<select class="campo" name="depoisMin">${opcoes([15, 30, 60, 90, 120, 150, 180, 240, 300, 360].map((n) => [n, minutosTexto(n)]), f.depois?.min || 180)}</select></label></div>` : '';
@@ -1011,12 +1032,13 @@ function desenharFolha() {
   c.espera = antes.length ? `<label class="rotulo">Só começa depois de<select class="campo" id="f-espera" name="espera">${opcoes([['', 'Nenhuma tarefa'], ...antes.map((x) => [esc(x.id), esc(x.nome)])], f.espera || '')}</select></label>` : '';
   c.segue = rot && !Regras.paginasDe(f) ? `<label class="chave"><span>Seguir meus checks<small>O horário parte do que você faz e anda 10 min por vez até o ideal</small></span><input type="checkbox" role="switch" name="segue"${f.fixa ? '' : ' checked'}></label>` : '';
   c.soCasa = rot && f.id !== Regras.DESENHO ? `<label class="chave"><span>Só dá para fazer em casa<small>Se à noite você disser que está fora, não conta</small></span><input type="checkbox" role="switch" name="soCasa"${Regras.precisaCasa(f) ? ' checked' : ''}></label>` : '';
+  const nomeTipo = rot ? 'rotina' : avulso ? 'lembrete' : 'tarefa';
   // O essencial fica à vista; o resto espera em "Mais opções".
-  const [vista, resto] = rot ? [c.minimo + c.tipo + c.dias + c.doMes + (c.horaTrab ? `<div><div class="par">${c.hora}${c.horaTrab}</div><p class="legenda">Deixe o segundo vazio para usar o mesmo horário todo dia.</p></div>` : c.hora), c.cada + c.data + campoArea(f) + c.cuida + c.copos + c.depois + c.espera + c.passa + c.opcional + c.segue + c.soTrab + c.soCasa + c.lembrete]
+  const [vista, resto] = avulso ? [`<div><div class="par">${c.data.replace('>Data<', '>Avisar no dia<')}${c.hora.replace('>Horário<', '>Às<')}</div><p class="legenda">Opcional. Em branco, ele só fica guardado na lista.</p></div>`, c.tipo + campoArea(f) + c.lembrete] : rot ? [c.periodo + c.minimo + c.tipo + c.dias + c.doMes + (c.horaTrab ? `<div><div class="par">${c.hora}${c.horaTrab}</div><p class="legenda">Deixe o segundo vazio para usar o mesmo horário todo dia.</p></div>` : c.hora), c.cada + c.data + campoArea(f) + c.cuida + c.copos + c.depois + c.espera + c.passa + c.opcional + c.segue + c.soTrab + c.soCasa + c.lembrete]
     : [`<div class="par">${c.data}${c.hora}</div>`, c.tipo + c.dias + c.doMes + c.cada + c.espera + campoArea(f) + c.lembrete];
-  folha.innerHTML = `<form data-f="salvar">${cabeca((f.id ? 'Editar ' : 'Nova ') + (rot ? 'rotina' : 'tarefa'), f.id && 'Apagar ' + (rot ? 'rotina' : 'tarefa'))}
-    ${f.id ? '' : `<div class="segmento"><button type="button" id="cat-rotina" data-a="categoria" data-id="rotina" aria-pressed="${rot}">Rotina</button><button type="button" id="cat-tarefa" data-a="categoria" data-id="tarefa" aria-pressed="${!rot}">Tarefa</button></div>`}
-    <label class="rotulo">Nome<input class="campo" id="f-nome" name="nome" maxlength="120" required autocomplete="off" enterkeyhint="done" value="${esc(f.nome)}" placeholder="${rot ? 'Ex.: Alongar 10 minutos' : 'Ex.: Pagar a internet'}"></label>
+  folha.innerHTML = `<form data-f="salvar">${cabeca((f.id ? 'Editar ' : avulso ? 'Novo ' : 'Nova ') + nomeTipo, f.id && 'Apagar ' + nomeTipo)}
+    ${f.id ? '' : `<div class="segmento">${Object.entries(TIPOS).map(([k, t]) => `<button type="button" id="cat-${k}" data-a="categoria" data-id="${k}" aria-pressed="${k === nomeTipo}">${t}</button>`).join('')}</div>`}
+    <label class="rotulo">Nome<input class="campo" id="f-nome" name="nome" maxlength="120" required autocomplete="off" enterkeyhint="done" value="${esc(f.nome)}" placeholder="${rot ? 'Ex.: Alongar 10 minutos' : avulso ? 'Ex.: Comprar desodorante' : 'Ex.: Pagar a internet'}"></label>
     ${f.id && pausada(f) ? `<button type="button" class="botao leve" data-a="retomar">Pausada até ${dataCurta(pausada(f).ate)}. Voltar agora</button>` : ''}
     ${vista}
     ${f.id && rot && f.id !== Regras.DESENHO && !Regras.coposDe(f) && !Regras.paginasDe(f) ? `<button type="button" class="trocar" data-a="menorDaFolha">${f.menor ? `Por enquanto: ${esc(f.menor.texto)}` : 'Usar uma versão menor por enquanto'}</button>` : ''}
@@ -1025,9 +1047,15 @@ function desenharFolha() {
     <div class="rodape"><p class="erro" id="f-erro" role="alert"></p><button class="botao">Salvar</button></div></form>`;
   if (foco) document.getElementById(foco)?.focus();
 }
+const ondeTexto = (p) => (p === undefined ? 'O app põe onde você costuma fazer.' : `Aparece na aba ${PERIODOS[p][0]}, mesmo sem horário.`);
 /** Passa o que está nos campos para o rascunho. */
 function lerFolha() {
   const d = new FormData(folha.querySelector('form')), f = rascunho;
+  if (f.tipo === 'falar') {
+    if (d.has('texto')) f.texto = d.get('texto');
+    if (f.itens) f.itens = f.itens.map((x, k) => ({ ...x, nome: d.get('v-nome-' + k).trim(), tipo: d.get('v-tipo-' + k), hora: (d.get('v-hora-' + k) ?? x.hora).slice(0, 5), data: d.get('v-data-' + k) ?? x.data, periodo: d.has('v-per-' + k) ? (d.get('v-per-' + k) === '' ? undefined : +d.get('v-per-' + k)) : x.periodo }));
+    return;
+  }
   if (d.has('area')) f.area = d.get('area');
   if (d.has('espera')) { if (d.get('espera')) f.espera = d.get('espera'); else delete f.espera; }
   if (d.has('copos')) { if (d.get('copos') === '') delete f.copos; else f.copos = +d.get('copos'); }
@@ -1070,6 +1098,26 @@ function lerFolha() {
   if (d.get('inicio')) f.inicio = d.get('inicio');
   if (d.has('horaTrab')) f.horaTrab = d.get('horaTrab').slice(0, 5);
   f.hora = (d.get('hora') || '').slice(0, 5); f.lembrete = d.has('lembrete'); f.antes = +d.get('antes');
+  if (f.hora && f.periodo !== undefined) f.periodo = Regras.periodoDaHora(f.hora);
+}
+
+/** Lembrete com hora e sem dia vale para a próxima vez que der essa hora; com dia e sem hora, avisa às 9h. */
+function completarLembrete(i) {
+  if (!ehLembrete(i)) { delete i.avulso; return i; }
+  i.avulso = true;
+  if (i.hora && !i.data) i.data = i.hora > horaAgora() ? hoje : Regras.somar(hoje, 1);
+  else if (i.data && !i.hora) i.hora = '09:00';
+  return i;
+}
+/** Depois de criar: abre o período em que a rotina caiu e diz onde ela está. */
+function mostrarOnde(id) {
+  const i = estado.porId.get(id); if (!i) return 'Salvo.';
+  if (i.categoria !== 'rotina') return ehLembrete(i) ? `"${i.nome}" está nos lembretes${i.data ? `, com aviso ${quando(i.data)} às ${i.hora}` : ''}.` : 'Salvo.';
+  const x = Regras.doDia(estado, dia).find((y) => y.id === id);
+  if (!x) { const d = Regras.proximaOcorrencia(i, hoje); return d ? `"${i.nome}" começa ${quando(d)}.` : `"${i.nome}" está na aba Rotina.`; }
+  const p = Regras.noPeriodo(estado, x, dia, hoje, horaAgora()).em;
+  if (aba === 'hoje') { periodo = p; desenhar(); }
+  return `"${i.nome}" está em ${PERIODOS[p][0]}.`;
 }
 
 let relogioAviso = 0, desfazer = null;
@@ -1086,6 +1134,80 @@ async function tentar(f) {
   try { await f(); } catch (e) { avisar(e.message); }
   ocupado = false; desenhar();
 }
+/** "Presto barba, desodorante": um lembrete para cada. "Comprar a, b" repete o verbo. */
+function criarLembretes(texto) {
+  const l = Voz.dividir(texto.replace(/\s+e\s+/gi, ' \u0001 ')).map((n) => n.replace(/ \u0001 /g, ' e ')), compra = /^comprar\s/i.test(l[0] || '');
+  return l.map((n, k) => ({ ...novoItem('lembrete'), id: novoId('i'), nome: (compra && k && !/^comprar\s/i.test(n) ? 'Comprar ' + n[0].toLowerCase() + n.slice(1) : n).slice(0, 120) }));
+}
+
+// ---------- falar: a voz vira texto, o texto vira rotina, tarefa, lembrete ou meta ----------
+let escuta = null;
+const SEM_VOZ = 'O microfone não abriu por aqui. Toque no texto e use o microfone do teclado: funciona igual.';
+const abrirFalar = () => abrirFolha(guardados.falar || { id: 'falar', tipo: 'falar', texto: '', itens: null }, !!guardados.falar);
+function folhaFalar(f) {
+  if (!f.itens) return `<form data-f="falar">${cabeca('O que você quer criar?')}
+    <button type="button" class="botao microfone" data-a="ouvir" aria-pressed="${!!escuta}">${svg('voz')}<span>${escuta ? 'Ouvindo. Toque para parar' : 'Falar'}</span></button>
+    <label class="rotulo">Ou escreva do seu jeito<textarea class="campo" id="fala" name="texto" rows="4" maxlength="1000" placeholder="Ex.: tomar banho toda manhã às 6. Comprar desodorante e barbeador.">${esc(f.texto)}</textarea></label>
+    <p class="legenda" id="fala-aviso" role="status">${esc(f.aviso || 'Pode pedir várias coisas de uma vez. Você confere antes de criar.')}</p>
+    <div class="rodape"><button class="botao">Continuar</button></div></form>`;
+  const campo = (k, x) => `<div class="par${x.tipo === 'rotina' ? '' : ' alta'}"><label class="rotulo">Tipo<select class="campo" name="v-tipo-${k}">${opcoes([...Object.entries(TIPOS), ['meta', 'Meta de hoje']], x.tipo)}</select></label>
+    ${x.tipo === 'rotina' ? `<label class="rotulo">Onde fica<select class="campo" name="v-per-${k}">${opcoes([...PERIODOS.map(([t], p) => [p, t]), ['', 'Livre']], x.periodo ?? '')}</select></label>` : x.tipo === 'meta' || x.repete.tipo !== 'nunca' ? '' : `<label class="rotulo">${x.tipo === 'lembrete' ? 'Avisar no dia' : 'Data'}<input class="campo" type="date" name="v-data-${k}" value="${x.data}"></label>`}
+    ${x.tipo === 'meta' ? '' : `<label class="rotulo">${x.tipo === 'rotina' ? 'Horário ideal' : 'Horário'}<input class="campo" type="time" name="v-hora-${k}" value="${x.hora}"></label>`}</div>`;
+  return `<form data-f="falar">${cabeca(f.itens.length === 1 ? 'Entendi assim' : `Entendi ${f.itens.length} coisas`)}
+    ${f.itens.map((x, k) => `<div class="entendido"><div class="nome"><input class="campo" name="v-nome-${k}" maxlength="120" required autocomplete="off" aria-label="Nome" value="${esc(x.nome)}"><button type="button" data-a="tirarFalado" data-id="${k}" aria-label="Tirar ${esc(x.nome)}">${svg('fechar')}</button></div>${campo(k, x)}${x.repete.tipo !== 'nunca' && x.tipo !== 'meta' ? `<p class="legenda">${repeticao(x)}</p>` : ''}</div>`).join('')}
+    <div class="rodape"><p class="erro" id="f-erro" role="alert"></p><div class="par"><button type="button" class="botao leve" data-a="falarDeNovo">Voltar</button><button class="botao">${f.itens.length === 1 ? 'Criar' : 'Criar ' + f.itens.length}</button></div></div></form>`;
+}
+function entenderFala() {
+  const f = rascunho, l = Voz.entender(f.texto, hoje, horaAgora());
+  if (!l.length) { f.aviso = f.texto.trim() ? 'Não entendi o que criar. Tente algo como "comprar desodorante".' : 'Fale ou escreva o que você quer criar.'; return desenharFolha(); }
+  f.aviso = ''; f.itens = l; desenharFolha(); folha.scrollTop = 0;
+}
+/** Trocar o tipo na conferência acerta a repetição. */
+function trocarTipo(k) {
+  lerFolha(); const x = rascunho.itens[k];
+  if (x.tipo === 'rotina') { if (x.repete.tipo === 'nunca') x.repete = { ...x.repete, tipo: 'diaria', cada: 1 }; x.periodo ??= x.hora ? Regras.periodoDaHora(x.hora) : periodoAberto(); }
+  else if (x.tipo === 'lembrete') x.repete = { ...x.repete, tipo: 'nunca' };
+  desenharFolha(); folha.querySelector(`[name=v-tipo-${k}]`).focus();
+}
+function criarFalados() {
+  const l = rascunho.itens, metas = l.filter((x) => x.tipo === 'meta').length, livres = 3 - Regras.metasDoDia(estado, hoje).length;
+  if (metas > livres) { $('#f-erro').textContent = livres > 0 ? `Cabem só mais ${livres === 1 ? '1 meta' : livres + ' metas'} hoje.` : 'Você já tem 3 metas hoje. Troque o tipo ou tire esta.'; return; }
+  const novos = l.map((x) => {
+    if (x.tipo === 'meta') return { id: novoId('m'), tipo: 'meta', data: hoje, texto: x.nome, feita: false, criada: Date.now() };
+    const i = { ...novoItem(x.tipo), id: novoId('i'), inicio: hoje, nome: x.nome, hora: x.hora, data: x.tipo === 'rotina' ? '' : x.data, repete: { ...x.repete } };
+    if (x.tipo === 'rotina') { if (x.periodo === undefined && !x.hora) delete i.periodo; else i.periodo = x.hora ? Regras.periodoDaHora(x.hora) : x.periodo; if (x.soTrab) i.soTrab = true; }
+    else if (x.tipo === 'tarefa' && x.hora && !x.data && x.repete.tipo === 'nunca') i.data = x.hora > horaAgora() ? hoje : Regras.somar(hoje, 1);
+    return completarLembrete(i);
+  });
+  guardarRascunho('falar'); folha.close();
+  const volta = gravar(...novos), semAviso = novos.some((i) => i.hora) && !(inscricao && dados.enviada), um = novos.length === 1 && novos[0].tipo === 'item';
+  const onde = um ? mostrarOnde(novos[0].id) : novos.length === 1 ? 'Entrou nas metas de hoje.' : `${novos.length} itens criados.`;
+  avisar(onde + (semAviso ? ' Para receber o aviso, ligue as notificações em Ajustes.' : ''), volta);
+}
+/** Para de ouvir. `descarta` = fechou ou já vai usar o texto: não interpreta de novo. */
+function pararEscuta(descarta) { if (!escuta) return; if (descarta) { const r = escuta.r; escuta.fim(); try { r.abort(); } catch {} } else try { escuta.r.stop(); } catch { escuta.fim(); } }
+function ouvir() {
+  if (escuta) return pararEscuta();
+  lerFolha(); const f = rascunho, Reconhece = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const dizer = (t) => { f.aviso = t; if (folha.open && rascunho === f && !f.itens) { $('#fala-aviso').textContent = t; } };
+  if (!Reconhece) return dizer(SEM_VOZ);
+  const r = new Reconhece(), antes = f.texto.trim(); let relogio = 0, ouviu = false, motivo = '';
+  const botao = (t) => { const b = folha.querySelector('[data-a=ouvir]'); if (b) { b.setAttribute('aria-pressed', !!escuta); b.querySelector('span').textContent = t; } };
+  const espera = (ms, t) => { clearTimeout(relogio); relogio = setTimeout(() => { motivo = t; pararEscuta(); setTimeout(() => { if (escuta?.r === r) { escuta.fim(); dizer(t || SEM_VOZ); } }, 1500); }, ms); };
+  escuta = { r, fim() { clearTimeout(relogio); escuta = null; botao('Falar'); } };
+  Object.assign(r, { lang: 'pt-BR', interimResults: true, continuous: true });
+  r.onstart = () => { botao('Ouvindo. Toque para parar'); dizer('Pode falar. Eu paro sozinho quando você terminar.'); espera(9000, 'Não ouvi nada. Tente de novo ou use o microfone do teclado.'); };
+  r.onresult = (e) => {
+    if (escuta?.r !== r) return;
+    const t = [...e.results].map((x) => x[0].transcript.trim()).join(' ').trim(); if (!t) return;
+    ouviu = true; f.texto = (antes ? antes + '. ' : '') + t; $('#fala').value = f.texto; espera(3000, '');
+  };
+  r.onerror = (e) => { if (escuta?.r === r) motivo = e.error === 'no-speech' ? 'Não ouvi nada. Tente de novo.' : e.error === 'aborted' ? motivo : SEM_VOZ; };
+  r.onend = () => { if (escuta?.r !== r) return; escuta.fim(); if (ouviu) { if (folha.open && rascunho === f) entenderFala(); } else dizer(motivo || SEM_VOZ); };
+  botao('Abrindo o microfone'); espera(15000, SEM_VOZ);
+  try { r.start(); } catch { escuta.fim(); dizer(SEM_VOZ); }
+}
+
 /** Guarda nos ajustes que esta sugestão já foi respondida. */
 function dispensar(s) {
   const d = Object.fromEntries(Object.entries(estado.ajustes.dispensadas || {}).filter(([, x]) => x > Regras.somar(hoje, -14)));
@@ -1094,8 +1216,8 @@ function dispensar(s) {
 /** Faz a mudança e conta quanto XP ela rendeu. */
 /** Um passo que cita uma rotina do dia marca a rotina também, para não pedir duas vezes. */
 function iguaisNaRotina(ids, as = '') {
-  const nomes = DE_PASSOS.flatMap((q) => estado.ajustes[q]?.passos || []).filter((p) => ids.includes(p.id)).map((p) => p.nome);
-  return Regras.doDia(estado, dia).filter((i) => i.categoria === 'rotina' && !Regras.coposDe(i) && !Regras.paginasDe(i) && nomes.some((n) => Regras.citaRotina(n, i.nome)) && !Regras.feito(estado, i, dia))
+  const nomes = DE_PASSOS.flatMap((q) => (estado.ajustes[q]?.passos || []).filter((p) => ids.includes(p.id)).map((p) => [p.nome, q.startsWith('manha') ? 0 : 2]));
+  return Regras.doDia(estado, dia).filter((i) => i.categoria === 'rotina' && !Regras.coposDe(i) && !Regras.paginasDe(i) && nomes.some(([n, p]) => Regras.citaRotina(n, i.nome) && (i.periodo ?? p) === p) && !Regras.feito(estado, i, dia))
     .map((i) => ({ id: Regras.idFeito(i.id, dia), tipo: 'feito', item: i.id, data: dia, feito: true, em: hoje, as: eHora(as) ? as : '' }));
 }
 const desenhoFeito = (feito) => ({ id: Regras.idFeito(Regras.DESENHO, dia), tipo: 'feito', item: Regras.DESENHO, data: dia, feito, em: hoje, as: dia === hoje ? horaAgora() : '' });
@@ -1171,6 +1293,14 @@ const ACOES = {
     gravar({ ...m, levada: true }, { id: novoId('m'), tipo: 'meta', data: hoje, texto: m.texto, feita: false, criada: Date.now() });
   },
   novo(id) { abrirNovo(id); },
+  ouvir() { ouvir(); },
+  falarDeNovo() { rascunho.itens = null; desenharFolha(); $('#fala').focus(); },
+  tirarFalado(k) { lerFolha(); rascunho.itens.splice(+k, 1); if (!rascunho.itens.length) rascunho.itens = null; desenharFolha(); },
+  quando(id) {
+    lerFolha(); const f = rascunho;
+    if (id === '') { delete f.periodo; f.hora = ''; } else { f.periodo = +id; if (f.hora && Regras.periodoDaHora(f.hora) !== f.periodo) f.hora = ''; }
+    desenharFolha();
+  },
   descartar() { guardarRascunho('novo'); folha.close(); avisar('Rascunho descartado.'); },
   registrar(id) {
     const k = 'd:' + dia + ':' + id, r = doDiario(dia).momentos?.[id];
@@ -1296,8 +1426,11 @@ const ACOES = {
   'editar-meta'(id) { abrirFolha(guardados[id] || dados.registros[id], !!guardados[id]); },
   fechar() { fecharFolha(); },
   categoria(id) {
-    lerFolha(); const f = rascunho; if (f.categoria === id) return;
-    f.categoria = id; f.repete.tipo = id === 'rotina' ? (f.repete.tipo === 'nunca' ? 'diaria' : f.repete.tipo) : 'nunca';
+    lerFolha(); const f = rascunho; if (tipoDe(f) === id && !!f.avulso === (id === 'lembrete')) return;
+    f.categoria = id === 'rotina' ? 'rotina' : 'tarefa'; f.repete.tipo = id === 'rotina' ? (f.repete.tipo === 'nunca' ? 'diaria' : f.repete.tipo) : 'nunca';
+    delete f.avulso; delete f.periodo;
+    if (id === 'rotina') f.periodo = f.hora ? Regras.periodoDaHora(f.hora) : periodoAberto();
+    if (id === 'lembrete') { f.avulso = true; f.data = ''; } else if (!f.data) f.data = dia < hoje ? hoje : dia;
     desenharFolha();
   },
   ds(id) { lerFolha(); const r = rascunho.repete; r.dias = r.dias.includes(+id) ? r.dias.filter((x) => x !== +id) : [...r.dias, +id]; desenharFolha(); },
@@ -1316,7 +1449,8 @@ let seletorEmUso = false;
 document.addEventListener('pointerdown', () => { seletorEmUso = !!document.activeElement?.matches('#folha :is(input[type=date], input[type=time], select)'); }, true);
 document.addEventListener('click', (e) => {
   if (e.target === folha) { if (seletorEmUso) document.activeElement?.blur(); else fecharFolha(); return; }
-  if (e.target.closest('#novo')) return abrirNovo(aba === 'rotina' ? 'rotina' : 'tarefa');
+  if (e.target.closest('#falar')) return abrirFalar();
+  if (e.target.closest('#novo')) return abrirNovo(aba === 'tarefas' ? 'tarefa' : 'rotina');
   const b = e.target.closest('[data-a]');
   if (b) ACOES[b.dataset.a](b.dataset.id, b);
 });
@@ -1331,6 +1465,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.name?.startsWith('v-tipo-')) return trocarTipo(+t.name.slice(7));
   if (t.name?.startsWith('p-liga-')) t.closest('.passo').classList.toggle('desligado', !t.checked);
   if (t.dataset.aviso) {
     const k = t.dataset.aviso, atual = estado.ajustes[k] || { ligado: false, hora: AVISOS[k]?.[2] };
@@ -1338,7 +1473,12 @@ document.addEventListener('change', (e) => {
     gravar({ ...estado.ajustes, id: 'ajustes', tipo: 'ajustes', [k]: t.type === 'time' ? { ...atual, [t.dataset.campo || 'hora']: t.value.slice(0, 5) } : { ...atual, ligado: t.checked } });
   } else if (t.name === 'onde') $('#f-antes-comp').hidden = t.value !== 'fora';
   else if (t.id === 'f-tipo') { lerFolha(); desenharFolha(); }
-  else if (t.id === 'f-hora' || t.id === 'f-hora-trab') folha.querySelector('[data-lembrete]').hidden = !($('#f-hora').value || $('#f-hora-trab')?.value || $('#f-depois')?.value);
+  if (t.id === 'f-hora' && t.value && $('#f-onde')) {
+    // Só troca a marca: refazer a folha fecharia o seletor de hora do aparelho.
+    const p = Regras.periodoDaHora(t.value); for (const b of folha.querySelectorAll('[data-a=quando]')) b.setAttribute('aria-pressed', b.dataset.id === String(p));
+    $('#f-onde').textContent = ondeTexto(p);
+  }
+  if (t.id === 'f-hora' || t.id === 'f-hora-trab') folha.querySelector('[data-lembrete]').hidden = !($('#f-hora').value || $('#f-hora-trab')?.value || $('#f-depois')?.value);
   else if (t.id === 'f-depois') { $('#f-depois-tempo').hidden = !t.value; folha.querySelector('[data-lembrete]').hidden = !(t.value || $('#f-hora').value || $('#f-hora-trab')?.value); }
   else if (t.id === 'f-lembrete') $('#f-antes').hidden = !t.checked;
 });
@@ -1349,6 +1489,11 @@ document.addEventListener('submit', async (e) => {
     const texto = f.texto.value.trim(); if (!texto) return f.texto.focus();
     f.texto.value = '';
     gravar({ id: novoId('m'), tipo: 'meta', data: dia, texto, feita: false, criada: Date.now() });
+  } else if (qual === 'lembrete') {
+    const l = criarLembretes(f.texto.value); if (!l.length) return f.texto.focus();
+    f.texto.value = ''; avisar(l.length === 1 ? 'Lembrete guardado.' : `${l.length} lembretes guardados.`, gravar(...l));
+  } else if (qual === 'falar') {
+    lerFolha(); pararEscuta(true); if (rascunho.itens) criarFalados(); else entenderFala();
   } else if (qual === 'salvar-meta') {
     lerFolha(); if (!rascunho.texto) return;
     guardarRascunho(rascunho.id); gravar(rascunho); folha.close();
@@ -1422,7 +1567,7 @@ document.addEventListener('submit', async (e) => {
   } else if (qual === 'salvar') {
     lerFolha(); const i = rascunho;
     const erro = !i.nome ? 'Dê um nome.' : i.repete.tipo === 'semanal' && !i.repete.dias.length ? 'Escolha pelo menos um dia da semana.'
-      : i.repete.tipo === 'nunca' && i.hora && !i.data ? 'Para usar horário, escolha também a data.' : '';
+      : i.repete.tipo === 'nunca' && i.hora && !i.data && !ehLembrete(i) ? 'Para usar horário, escolha também a data.' : '';
     if (erro) { $('#f-erro').textContent = erro; return; }
     const novo = !i.id; guardarRascunho(i.id || 'novo');
     // Empurrar a data conta como adiamento, e o prazo original continua valendo no relatório.
@@ -1433,9 +1578,11 @@ document.addEventListener('submit', async (e) => {
     if ((velho?.hora || '') !== (i.hora || '')) i.horaEm = hoje;
     if (velho && Regras.paginasDe(i) && Regras.minimoDe(velho) !== Regras.minimoDe(i)) i.minimoEm = hoje;
     if ((velho?.horaTrab || '') !== (i.horaTrab || '')) i.horaTrabEm = hoje;
-    gravar({ ...i, id: i.id || novoId('i') }, ...(s ? [dispensar(s)] : [])); folha.close();
+    completarLembrete(i);
+    const id = i.id || novoId('i'); gravar({ ...i, id }, ...(s ? [dispensar(s)] : [])); folha.close();
+    const onde = novo && mostrarOnde(id);
     const semAviso = (i.hora || i.horaTrab || i.depois || Regras.coposDe(i)) && i.lembrete && !(inscricao && dados.enviada);
-    if (novo || semAviso) avisar(semAviso ? 'Salvo. Para receber o lembrete, ligue as notificações em Ajustes.' : 'Salvo.');
+    if (novo || semAviso) avisar(semAviso ? 'Salvo. Para receber o lembrete, ligue as notificações em Ajustes.' : onde);
   } else if (qual === 'agenda') {
     const novos = Regras.linksAgenda(f.link.value), ja = linksDaAgenda(), links = Regras.linksAgenda([...ja, ...novos]);
     const erro = !novos.length ? 'Esse não parece um link público do iCloud. Ele começa com webcal:// e tem icloud.com/published.' : links.length === ja.length ? 'Esse calendário já está conectado.' : '';

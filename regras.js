@@ -134,9 +134,9 @@ const Regras = (() => {
     const certa = horaDe(e, i, data), o = origemDe(e, i, data);
     if (certa || nivel > 5) return certa;
     if (o && ocorre(o, data)) return feito(e, o, data) ? '' : daHora(horaPrevista(e, o, data, nivel + 1), i.depois.min);
-    const passos = trabalha(e, data) ? [manhaDoDia(e, data), noiteDoDia(e, data)].flatMap((x) => (x && x.passos) || []) : passosDaLista(e, data), p = i.categoria === 'rotina' && passos.find((x) => citaRotina(x.nome, i.nome));
+    const passos = trabalha(e, data) ? [manhaDoDia(e, data), noiteDoDia(e, data)].flatMap((x) => (x && x.passos) || []) : passosDaLista(e, data), p = i.categoria === 'rotina' && passos.find((x) => citaRotina(x.nome, i.nome) && noSeuPeriodo(i, x.em));
     const ult = e.marcas.filter((r) => r.item === i.id && eHora(r.as) && r.data < data && r.data >= somar(data, -14) && trabalha(e, r.data) === trabalha(e, data)).sort((a, b) => (a.data < b.data ? 1 : -1)).slice(0, 3).map((r) => minutos(r.as));
-    return horaHabitual(e, i.id, data) || (p && p.em) || (ult.length ? emHora(Math.min(1435, Math.round(mediana(ult) / 5) * 5)) : '');
+    return [horaHabitual(e, i.id, data), p && p.em, ult.length && emHora(Math.min(1435, Math.round(mediana(ult) / 5) * 5))].find((h) => h && noSeuPeriodo(i, h)) || '';
   }
   /** Hora do item no dia. Se algo de antes foi marcado mais tarde, o que vinha logo depois acompanha. */
   const horaDe = (e, i, data) => (i.noDia === data ? i.hora : empurradas(e, data).get(i.id) || horaPlano(e, i, data)[0]);
@@ -155,8 +155,9 @@ const Regras = (() => {
     if (naFolga(e, i, data)) return true;
     if (!precisaCasa(i) || feito(e, i, data)) return false;
     const h = horaDe(e, i, data);
-    if (['volto', 'fora'].includes(emCasa(e, data)) && (!h || h >= '18:00')) return true;
-    if (!h || emCasa(e, somar(data, -1)) !== 'fora') return false;
+    if (['volto', 'fora'].includes(emCasa(e, data)) && (h ? h >= '18:00' : (i.periodo ?? 2) === 2)) return true;
+    if (emCasa(e, somar(data, -1)) !== 'fora') return false;
+    if (!h) return i.periodo === 0;
     const x = expediente(e, data);
     return h <= (x ? x.sair || x.entra : '12:00');
   }
@@ -208,10 +209,12 @@ const Regras = (() => {
   const ehRefeicao = (i) => i.categoria === 'rotina' && /\b(cafe da manha|cafe da tarde|tomar cafe|almoc\w*|jant\w*|ceia|lanch\w*|refeic\w*)\b/.test(semAcento(i.nome)) && !/^\s*(comprar|fazer|preparar|passar|cozinhar|lavar)\b/.test(semAcento(i.nome));
   /** O que não foi feito passa para o período seguinte. Refeição não passa, a não ser que a pessoa escolha. */
   const passaAdiante = (i) => i.passa ?? !ehRefeicao(i);
+  /** `periodo` (0 manhã, 1 tarde, 2 noite) é a escolha da pessoa: nenhuma previsão nem lista tira a rotina dali. Sem ele, o app decide. */
+  const noSeuPeriodo = (i, h) => !h || i.periodo === undefined || periodoDaHora(h) === i.periodo;
   /** Em que período a rotina aparece: 0 manhã, 1 tarde, 2 noite. `de` = de onde ela ficou; `perdida` = não passa adiante e o período acabou. */
   function noPeriodo(e, i, data, hoje, hora) {
-    const agora = data < hoje ? 3 : data > hoje ? 0 : periodoDaHora(hora), h = i.hora || (data < hoje ? '' : horaPrevista(e, i, data)), nome = periodoPeloNome(i.nome);
-    const ini = h ? periodoDaHora(h) : nome, as = marcadaAs(e, i, data);
+    const agora = data < hoje ? 3 : data > hoje ? 0 : periodoDaHora(hora), h = i.hora || (data < hoje ? '' : horaPrevista(e, i, data)), nome = i.periodo === undefined ? periodoPeloNome(i.nome) : null;
+    const ini = h ? periodoDaHora(h) : i.periodo ?? nome, as = marcadaAs(e, i, data);
     if (feito(e, i, data)) return { em: as ? periodoDaHora(as) : ini ?? Math.min(2, agora), de: null, perdida: false };
     const dela = Math.max(ini ?? -1, nome ?? -1), limite = passaAdiante(i) || dela < 0 ? 2 : dela, em = Math.min(limite, Math.max(ini ?? 0, agora));
     return { em, de: dela >= 0 && em > dela ? dela : null, perdida: !passaAdiante(i) && agora > limite && !naoConta(e, i, data) };
@@ -275,8 +278,9 @@ const Regras = (() => {
     if (cache.has(chave)) return cache.get(chave);
     const l = e.marcas.filter((r) => r.item === i.id && eHora(r.as) && r.data < data && r.data >= somar(data, -28) && trabalha(e, r.data) === trabalha(e, data) && !deUmaVez(e, r)).sort((a, b) => (a.data < b.data ? 1 : -1)).slice(0, 8).map((r) => minutos(r.as));
     const m = l.length >= 4 ? mediana(l) : 0, h = m && mediana(l.map((x) => Math.abs(x - m))) <= 45 ? emHora(Math.max(0, Math.round((m - duracao(e, i)) / 5) * 5)) : '';
-    cache.set(chave, h);
-    return h;
+    const vale = noSeuPeriodo(i, h) ? h : '';
+    cache.set(chave, vale);
+    return vale;
   }
   const PASSO_IDEAL = 10, VEZES_IDEAL = 3;
   /** A hora de começar, entre o real e o ideal. O ideal é a hora que a pessoa escolheu, e ela nunca muda sozinha.
@@ -689,7 +693,7 @@ const Regras = (() => {
   /** A hora de uma rotina pela lista do dia. '' = a lista não fala dela. */
   function horaNaLista(e, i, data) {
     if (i.categoria !== 'rotina') return '';
-    const p = passosDaLista(e, data).find((x) => (i.id === DESENHO ? passoLigado(e, x, data) === 'desenho' : citaRotina(x.nome, i.nome)));
+    const p = passosDaLista(e, data).find((x) => (i.id === DESENHO ? passoLigado(e, x, data) === 'desenho' : citaRotina(x.nome, i.nome) && noSeuPeriodo(i, x.em)));
     return p ? p.em : '';
   }
   /** A noite daquele dia. Sem chegada marcada, conta da hora mais tarde em que a pessoa costuma chegar.
@@ -1039,7 +1043,7 @@ const Regras = (() => {
       if (emCasa(e, per === 'noite' ? data : somar(data, -1)) === 'fora') return null;
       const q = (per === 'manha' ? listaManha : listaNoite)(e, data), p = q && passosLigados(e, q).find((x) => fala(x, 'dentes') && passoVale(e, q, x, data));
       if (p) return { passo: p.id, marca: marcaDe(e, p, data, per === 'manha') };
-      const i = itens.find((x) => ocorre(x, data) && (horaBase(e, x, data) ? horaBase(e, x, data) < '12:00' : true) === (per === 'manha'));
+      const i = itens.find((x) => ocorre(x, data) && (horaBase(e, x, data) ? horaBase(e, x, data) < '12:00' : x.periodo !== 2) === (per === 'manha'));
       if (i) { const as = marcadaAs(e, i, data); return { item: i.id, marca: feito(e, i, data) && (!as || (as < '14:00') === (per === 'manha')) ? as || 'ok' : '' }; }
       return { extra: 'dentes:' + per, marca: passosDo(e, data)['dentes:' + per] || '' };
     };

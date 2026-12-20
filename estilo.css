@@ -272,6 +272,19 @@ ol { margin: 0; padding-left: 22px; } li::marker { font-family: var(--destaque);
 #abas [aria-current] { color: var(--limao); }
 #novo { position: fixed; right: max(16px, calc(50vw - 304px)); bottom: calc(68px + var(--base)); z-index: 2; width: 52px; height: 52px; border-radius: 16px; background: var(--limao); color: var(--preto); display: grid; place-items: center; box-shadow: 0 0 0 2px var(--preto); }
 #novo svg { width: 24px; height: 24px; stroke-width: 2.8; }
+#falar { position: fixed; right: calc(max(16px, 50vw - 304px) + 60px); bottom: calc(68px + var(--base)); z-index: 2; width: 52px; height: 52px; border-radius: 16px; background: var(--preto); color: var(--limao); display: grid; place-items: center; box-shadow: 0 0 0 2px var(--limao); }
+#falar svg { width: 24px; height: 24px; stroke-width: 2.2; }
+.microfone { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; }
+.microfone[aria-pressed=true] { background: var(--urgente); color: #fff; }
+.entendido { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--carta); }
+.entendido .nome { display: flex; gap: 4px; } .entendido .nome button { flex: none; width: 44px; height: 44px; margin-right: -8px; display: grid; place-items: center; }
+.entendido .par > * { flex-basis: 84px; } .entendido .par.alta > :first-child { flex-basis: 100%; }
+.rapido { display: flex; align-items: center; gap: 8px; min-height: 52px; border-top: 1px solid var(--linha); } .rapido:first-child { border-top: 0; }
+.rapido input { flex: 1; height: 44px; border: 0; background: none; font-size: 16px; } .rapido input::placeholder { color: var(--fraca); opacity: 1; }
+.rapido .ok { padding: 0 14px; height: 40px; border-radius: 12px; font-weight: 500; background: var(--acao); color: var(--sobre-acao); }
+.mais-um { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; margin-top: 6px; border: 1px dashed var(--linha); border-radius: 14px; font: 700 15px/1 var(--destaque); }
+.mais-um svg { width: 18px; height: 18px; }
+div.rotulo { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color: var(--fraca); }
 
 /* Folha de edição */
 dialog { border: 0; padding: 0; color: inherit; background: var(--fundo); width: 100%; max-width: 560px; max-height: calc(92dvh - var(--teclado, 0px)); margin: auto auto var(--teclado, 0px); border-radius: 22px 22px 0 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -289,6 +302,7 @@ label.rotulo { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color
 .dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .dias button { min-height: 44px; border-radius: 10px; background: var(--carta); font: 700 15px/1 var(--destaque); }
 #aviso { position: fixed; left: 50%; bottom: calc(68px + var(--base)); transform: translate(-50%, 20px); z-index: 3; max-width: calc(100vw - 32px); width: max-content; background: var(--preto); color: var(--papel); border: 1.5px solid var(--limao); border-radius: 12px; padding: 2px 6px 2px 14px; min-height: 48px; display: flex; align-items: center; gap: 8px; opacity: 0; pointer-events: none; transition: .18s; }
+#novo:not([hidden]) ~ #aviso { bottom: calc(130px + var(--base)); } /* acima dos botões de adicionar */
 #aviso.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 #aviso button { flex: none; min-height: 44px; padding: 0 12px; font-weight: 500; color: var(--limao); }
 @media (min-width: 900px) {
@@ -299,5 +313,6 @@ label.rotulo { display: grid; gap: 4px; font-size: 13px; font-weight: 500; color
   .hoje-tela .lista { padding-top: 12px; }
   #abas { inset: auto auto 16px 50%; transform: translateX(-50%); width: 480px; border-radius: 22px; }
   #novo { bottom: 20px; right: max(36px, calc(50vw - 564px)); }
+  #falar { bottom: 20px; right: calc(max(36px, 50vw - 564px) + 60px); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -1,7 +1,7 @@
 // Guarda a casca do app para abrir sem internet e mostra as notificações que o servidor envia.
-const CACHE = 'rotina-v68';
+const CACHE = 'rotina-v69';
 const PERSONAGEM = ['normal', 'feliz', 'animado', 'abatido', 'triste', ...'higiene dentes sono comida agua movimento casa estudo desenho outros tarefas metas'.split(' ').flatMap((t) => ['ruim', 'bem'].flatMap((e) => [1, 2, 3].map((n) => [t, e, n].join('-'))))].map((n) => `./personagem/${n}.svg`);
-const CASCA = ['./', './estilo.css', './config.js', './regras.js', './app.js', './manifest.webmanifest', './selo.png', './limao.png', ...PERSONAGEM, './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CASCA = ['./', './estilo.css', './config.js', './regras.js', './voz.js', './app.js', './manifest.webmanifest', './selo.png', './limao.png', ...PERSONAGEM, './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CASCA)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
