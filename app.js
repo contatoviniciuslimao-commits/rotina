@@ -246,18 +246,18 @@ function horaDaLinha(i, data, ajusta) {
   if (!ajusta || (dia < hoje && !ok)) return h ? `<span class="hora">${h}</span>` : '';
   return `<button type="button" class="hora" data-a="ajustarHora" data-id="${esc(i.id)}" aria-label="${ok ? 'Corrigir a hora de' : 'Mudar o horário de'} ${esc(i.nome)}${h ? ', ' + h : prev ? `, previsto para ${prev}` : ''}"><i${!h && prev && !ok ? ' class="prevista"' : ''}>${h || (!ok && prev ? '~' + prev : 'Hora')}</i></button>`;
 }
-/** Um copo que enche: `parte` vai de 0 a 1. */
+/** Uma garrafa que enche: `parte` vai de 0 a 1. */
 function copoCheio(parte) {
-  const y = 20.5 - 15.5 * Math.min(1, parte), x = (3 * (y - 3)) / 18; // as laterais do copo são inclinadas
-  return `<svg class="copo" viewBox="0 0 24 24" aria-hidden="true">${parte ? `<path class="nivel-agua" d="M${(4.5 + x).toFixed(2)} ${y.toFixed(2)}H${(19.5 - x).toFixed(2)}L16.5 21h-9z"/>` : ''}<path d="M4.5 3h15l-3 18h-9z"/></svg>`;
+  const y = 20.6 - 11.4 * Math.min(1, parte);
+  return `<svg class="copo" viewBox="0 0 24 24" aria-hidden="true">${parte ? `<path class="nivel-agua" d="M8.3 ${y.toFixed(2)}H15.7V20a1 1 0 0 1-1 1H9.3a1 1 0 0 1-1-1z"/>` : ''}<path d="M10 2.5h4v3l2.5 3V20a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 20V8.5l2.5-3z"/></svg>`;
 }
-/** A água conta copo a copo, com tirar e somar lado a lado. */
+/** A água conta garrafa a garrafa, com tirar e somar lado a lado. */
 function linhaAgua(i, data) {
   const total = Regras.coposDe(i), n = Regras.coposDoDia(estado, i, data).length, ok = Regras.feito(estado, i, data), prox = data === hoje && proximaAgua(i);
   const botao = (acao, txt, nome, off) => `<button type="button" data-a="${acao}" data-id="${esc(i.id)}" data-dia="${data}" aria-label="${nome}: ${esc(i.nome)}"${off ? ' disabled' : ''}>${txt}</button>`;
   return `<div class="linha agua${ok ? ' feita' : ''}"><span class="gota" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5c3.6 4.2 6 7.3 6 10.5a6 6 0 0 1-12 0c0-3.2 2.4-6.3 6-10.5z"/></svg></span>
-    <button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b><small>${ok ? `${total} copos. Meta batida` : prox ? `${n} de ${total}, próximo ${prox}` : `${n} de ${total} copos`}</small><span class="copos" aria-hidden="true">${Array.from({ length: total }, (_, k) => `<i${k < n ? ' class="s"' : ''}></i>`).join('')}</span></button>
-    <div class="conta-copos" role="group" aria-label="Copos de água">${botao('menosCopo', '−', 'Tirar um copo', !n || data > hoje)}${copoCheio(n / total)}${botao('copo', '+', 'Somar um copo', ok || data > hoje)}</div></div>`;
+    <button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b><small>${ok ? `${total} garrafas. Meta batida` : prox ? `${n} de ${total}, próxima ${prox}` : `${n} de ${total} garrafas`}</small><span class="copos" aria-hidden="true">${Array.from({ length: total }, (_, k) => `<i${k < n ? ' class="s"' : ''}></i>`).join('')}</span></button>
+    <div class="conta-copos" role="group" aria-label="Garrafas de água">${botao('menosCopo', '−', 'Tirar uma garrafa', !n || data > hoje)}${copoCheio(n / total)}${botao('copo', '+', 'Somar uma garrafa', ok || data > hoje)}</div></div>`;
 }
 /** A leitura conta em páginas: o toque abre a ficha para anotar quantas. */
 function linhaPaginas(i, data, perdida) {
@@ -1033,7 +1033,7 @@ function desenharFolha() {
     <label class="rotulo" id="f-depois-tempo"${f.depois ? '' : ' hidden'}>Quanto tempo depois<select class="campo" name="depoisMin">${opcoes([15, 30, 60, 90, 120, 150, 180, 240, 300, 360].map((n) => [n, minutosTexto(n)]), f.depois?.min || 180)}</select></label></div>` : '';
   c.opcional = rot && f.id !== Regras.DESENHO ? `<div class="obriga"><label class="rotulo">Opcional<select class="campo" id="f-opcional" name="opcional">${opcoes([['', 'Não, conta sempre'], ['dias', 'Só conta em alguns dias'], ['folga', 'Opcional nas folgas'], ['sim', 'Sempre opcional']], f.opcional === true ? 'sim' : f.opcional || '')}</select></label>${f.opcional === 'dias' ? `<p class="legenda">Obrigatória em</p><div class="dias" role="group" aria-label="Dias em que é obrigatória">${LETRAS.map((l, k) => `<button type="button" id="do-${k}" data-a="diaObriga" data-id="${k}" aria-label="${DIAS[k]}" aria-pressed="${(f.obriga || []).includes(k)}">${l}</button>`).join('')}</div><p class="legenda">Bônus de ${Regras.XP.bonus} XP se fizer em</p><div class="dias" role="group" aria-label="Dias com bônus">${LETRAS.map((l, k) => `<button type="button" id="db-${k}" data-a="diaBonus" data-id="${k}" aria-label="${DIAS[k]}" aria-pressed="${Regras.temBonus(f, Regras.somar('2026-12-20', k))}"${(f.obriga || []).includes(k) ? ' disabled' : ''}>${l}</button>`).join('')}</div>` : ''}<p class="legenda">Quando é opcional, não fazer não tira XP nem mexe no personagem.</p></div>` : '';
   c.passa = rot && f.id !== Regras.DESENHO ? `<label class="rotulo">Se não fizer no período<select class="campo" name="passa">${opcoes([['', 'Automático: refeição não passa'], ['sim', 'Passa para o próximo'], ['nao', 'Não passa, conta como não feita']], f.passa === undefined ? '' : f.passa ? 'sim' : 'nao')}</select></label>` : '';
-  c.copos = rot && (Regras.coposDe(f) || f.copos !== undefined || Regras.tema(f) === 'agua') ? `<label class="rotulo">Dividir em copos de ${Regras.COPO} ml<select class="campo" name="copos">${opcoes([['', 'Automático, pelo nome'], [0, 'Não dividir'], ...[4, 5, 6, 7, 8, 9, 10, 12].map((n) => [n, `${n} copos, ${String((n * Regras.COPO) / 1000).replace('.', ',')} L`])], f.copos ?? '')}</select></label>` : '';
+  c.copos = rot && (Regras.coposDe(f) || f.copos !== undefined || Regras.tema(f) === 'agua') ? `<label class="rotulo">Dividir em garrafas de ${Regras.COPO} ml<select class="campo" name="copos">${opcoes([['', 'Automático, pelo nome'], [0, 'Não dividir'], ...[2, 3, 4, 5, 6, 7, 8].map((n) => [n, `${n} garrafas, ${String((n * Regras.COPO) / 1000).replace('.', ',')} L`])], f.copos ?? '')}</select></label>` : '';
   c.minimo = rot && Regras.paginasDe(f) ? `<label class="rotulo">Mínimo de páginas por dia<input class="campo" type="number" inputmode="numeric" name="minimo" min="1" max="${Regras.paginasDe(f)}" value="${Regras.minimoDe(f)}"></label>` : '';
   c.soTrab = rot && f.id !== Regras.DESENHO && Regras.temTrabalho(estado) ? `<label class="chave"><span>Só nos dias de trabalho<small>Na folga e no feriado, não aparece nem conta</small></span><input type="checkbox" role="switch" name="soTrab"${f.soTrab ? ' checked' : ''}></label>` : '';
   const antes = r.tipo === 'nunca' ? [] : estado.itens.filter((x) => x.categoria === 'tarefa' && x.repete.tipo === 'nunca' && x.id !== f.id && (x.id === f.espera || !Regras.feito(estado, x, x.data))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -1276,7 +1276,7 @@ function alvosDaVoz() {
   for (const [per, x] of Object.entries(Regras.dentesDoDia(estado, hoje) || {})) if (x?.extra) l.push({ id: 'dentes:' + per, nome: 'Escovar os dentes', tipo: 'dentes', fez: !!x.marca, periodo: per === 'manha' ? 0 : 2 });
   return l;
 }
-const NOME_ACAO = { feito: 'Marcar como feito', desfazer: 'Desmarcar', paginas: 'Anotar páginas', copos: 'Somar copos', menosCopo: 'Tirar copos', chegar: 'Marcar a chegada', mudar: 'Mudar', pausar: 'Pausar', retomar: 'Voltar à rotina', apagar: 'Apagar' };
+const NOME_ACAO = { feito: 'Marcar como feito', desfazer: 'Desmarcar', paginas: 'Anotar páginas', copos: 'Somar garrafas', menosCopo: 'Tirar garrafas', chegar: 'Marcar a chegada', mudar: 'Mudar', pausar: 'Pausar', retomar: 'Voltar à rotina', apagar: 'Apagar' };
 const serveNoComando = (x, a) => (x.acao === 'mudar' ? a.item : x.acao === 'pausar' ? a.tipo === 'rotina' : x.acao === 'retomar' ? a.pausada : x.acao === 'apagar' ? a.item || a.tipo === 'meta' : x.acao === 'paginas' ? a.paginas : /[cC]opo/.test(x.acao) ? a.copos : !a.paginas);
 function cartaoComando(x, k) {
   const todos = alvosDaVoz().filter((a) => a.id === x.alvo || serveNoComando(x, a)), ordem = [...new Set([x.alvo, ...x.opcoes])].map((id) => todos.find((a) => a.id === id)).filter(Boolean), resto = todos.filter((a) => !ordem.includes(a)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -1329,7 +1329,7 @@ function montarComando(x, m, alvos) {
   if (/[cC]opo/.test(x.acao)) {
     const antes = pega(Regras.idFeito(i.id, data))?.copos || [], l = x.acao === 'copos' ? [...antes, ...Array(x.n).fill(as)].slice(0, Math.max(a.copos, antes.length)) : antes.slice(0, Math.max(0, antes.length - x.n)), pronto = l.length >= a.copos;
     check(i.id, data, pronto, { copos: l, as: pronto ? l.at(-1) : '', ini: '' });
-    return { frase: pronto ? 'Meta de água batida' : `Água: ${l.length} de ${a.copos} copos` };
+    return { frase: pronto ? 'Meta de água batida' : `Água: ${l.length} de ${a.copos} garrafas` };
   }
   if (x.acao === 'apagar') { poe({ ...i, apagado: true }); return { frase: `"${nome}" apagado` }; }
   if (x.acao === 'pausar') { const de = Regras.feito(estado, i, hoje) ? Regras.somar(hoje, 1) : hoje, ate = x.ate < de ? de : x.ate; poe({ ...i, pausas: [...(i.pausas || []), { de, ate }] }); return { frase: `"${nome}" pausada até ${dataCurta(ate)}` }; }
@@ -1371,7 +1371,7 @@ function responder({ sobre, data, periodo: per, id }) {
   if (sobre === 'compras') return { titulo: 'Para comprar', grupos: [['', abertos.filter((i) => /^comprar\b/i.test(i.nome)).map((i) => i.nome.replace(/^comprar\s+/i, '').replace(/^./, (c) => c.toUpperCase()))]].filter(([, l]) => l.length), vazio: 'Nada na lista de compras.' };
   if (sobre === 'lembretes') return { titulo: 'Lembretes', grupos: [['', abertos.map((i) => i.nome + (i.data ? `, ${quando(i.data)} às ${i.hora}` : ''))]].filter(([, l]) => l.length), vazio: 'Nenhum lembrete guardado.' };
   if (sobre === 'hora') { const i = id && estado.porId.get(id), d = i && Regras.ocorre(i, hoje) && !feito(i, hoje) ? hoje : i && Regras.proximaOcorrencia(i, Regras.somar(hoje, 1)), h = i && d && (Regras.horaDe(estado, i, d) || Regras.horaPrevista(estado, i, d)); return { titulo: i ? i.nome : 'Não achei', grupos: i ? [['', [h ? `${quando(d).replace(/^./, (c) => c.toUpperCase())}, às ${h}` : 'Sem horário marcado']]] : [], vazio: 'Não achei essa rotina. Tente com o nome que está no app.' }; }
-  if (sobre === 'agua') { const i = estado.itens.find((x) => Regras.coposDe(x)), n = i && Regras.coposDoDia(estado, i, data).length, t = i && Regras.coposDe(i); return { titulo: 'Água', grupos: i ? [['', [`${n} de ${t} copos`, n >= t ? 'Meta batida' : `Faltam ${t - n}`]]] : [], vazio: 'A água ainda não está na sua rotina.' }; }
+  if (sobre === 'agua') { const i = estado.itens.find((x) => Regras.coposDe(x)), n = i && Regras.coposDoDia(estado, i, data).length, t = i && Regras.coposDe(i); return { titulo: 'Água', grupos: i ? [['', [`${n} de ${t} garrafas`, n >= t ? 'Meta batida' : `Faltam ${t - n}`]]] : [], vazio: 'A água ainda não está na sua rotina.' }; }
   if (sobre === 'paginas') { const i = estado.itens.find((x) => Regras.paginasDe(x)), n = i && Regras.paginasDoDia(estado, i, data); return { titulo: 'Leitura', grupos: i ? [['', [`${n} ${n === 1 ? 'página' : 'páginas'} ${quando(data)}`, n >= Regras.minimoDe(i) ? 'Mínimo batido' : `Faltam ${Regras.minimoDe(i) - n} para o mínimo`]]] : [], vazio: 'A leitura ainda não está na sua rotina.' }; }
   const l = Regras.doDia(estado, data).filter((i) => !feito(i, data) && !Regras.naoConta(estado, i, data)).sort(porHora), onde = (i) => (data === hoje ? Regras.noPeriodo(estado, i, data, hoje, horaAgora()) : { em: i.hora ? Regras.periodoDaHora(i.hora) : i.periodo ?? Regras.periodoPeloNome(i.nome) ?? 0 });
   const rotinas = l.filter((i) => i.categoria === 'rotina').map((i) => [i, onde(i)]).filter(([, o]) => !o.perdida), listas = [Regras.manhaDoDia(estado, data), null, Regras.noiteDoDia(estado, data)];
@@ -1437,7 +1437,7 @@ function mudarCopos(id, data, mais) {
   const i = dados.registros[id], total = Regras.coposDe(i), antes = Regras.coposDoDia(estado, i, data), l = mais > 0 ? [...antes, data === hoje ? horaAgora() : ''] : antes.slice(0, -1), pronto = l.length >= total;
   comXp(() => gravar({ id: Regras.idFeito(id, data), tipo: 'feito', item: id, data, feito: pronto, em: hoje, as: pronto ? l.at(-1) : '', copos: l }), (xp, volta) => {
     const prox = !pronto && data === hoje && proximaAgua(i);
-    avisar(pronto ? `Meta de água batida! ${xp}` : `${l.length} de ${total} copos.${prox ? ` Próximo às ${prox}.` : ''}`, mais > 0 ? volta : null);
+    avisar(pronto ? `Meta de água batida! ${xp}` : `${l.length} de ${total} garrafas.${prox ? ` Próxima às ${prox}.` : ''}`, mais > 0 ? volta : null);
   });
 }
 /** O que passa a ter hora por causa deste check. */

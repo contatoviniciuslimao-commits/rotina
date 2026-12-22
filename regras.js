@@ -195,14 +195,14 @@ const Regras = (() => {
   const minimoDe = (i) => Math.min(paginasDe(i), i.minimo || paginasDe(i));
   const paginasDoDia = (e, i, data) => e.paginas.get(idFeito(i.id, data)) || 0;
 
-  // ---------- água em copos: `copos` no registro do dia guarda a hora de cada um ----------
-  const COPO = 250; // ml
-  /** Quantos copos por dia. Vem do nome ("2 litros de água", "8 copos de água") ou da escolha em `copos`; 0 = não dividir. */
+  // ---------- água em garrafas: `copos` no registro do dia guarda a hora de cada garrafa ----------
+  const COPO = 500; // ml, a garrafa da pessoa
+  /** Quantas garrafas por dia. Vem do nome ("2 litros de água", "4 garrafas de água", "8 copos" de 250 ml) ou da escolha em `copos`; 0 = não dividir. */
   function coposDe(i) {
     if (i.categoria !== 'rotina' || typeof i.copos === 'number') return i.categoria === 'rotina' ? i.copos : 0;
-    const n = semAcento(i.nome), q = /\bagua\b/.test(n) && n.match(/(\d+(?:[.,]\d+)?)\s*(l|litros?|ml|copos?)\b/);
+    const n = semAcento(i.nome), q = /\bagua\b/.test(n) && n.match(/(\d+(?:[.,]\d+)?)\s*(l|litros?|ml|copos?|garrafas?)\b/);
     if (!q) return 0;
-    const v = parseFloat(q[1].replace(',', '.')), c = Math.round(q[2][0] === 'c' ? v : q[2] === 'ml' ? v / COPO : (v * 1000) / COPO);
+    const v = parseFloat(q[1].replace(',', '.')), c = Math.round(q[2][0] === 'g' ? v : q[2][0] === 'c' ? (v * 250) / COPO : q[2] === 'ml' ? v / COPO : (v * 1000) / COPO);
     return c >= 2 ? Math.min(20, c) : 0;
   }
   const coposDoDia = (e, i, data) => e.copos.get(idFeito(i.id, data)) || [];
@@ -216,7 +216,7 @@ const Regras = (() => {
     const fora = compromissos(e, data).filter((c) => c.h).map((c) => [minutos(c.h), (c.f > c.h ? minutos(c.f) : minutos(c.h) + 60) + 5]);
     if (x) fora.push(...[[x.sair, x.entra], [x.sai, x.chegaDe]].filter(([a, b]) => a && b > a).map((p) => p.map(minutos)));
     fora.sort((a, b) => a[0] - b[0]);
-    const livre = (t) => fora.reduce((y, [a, b]) => (y >= a && y < b ? b : y), Math.round(t / 5) * 5), resta = (t) => fim - t - fora.reduce((y, [a, b]) => y + Math.max(0, Math.min(b, fim) - Math.max(a, t)), 0), passo = (t) => Math.min(150, Math.max(60, resta(t) / r));
+    const livre = (t) => fora.reduce((y, [a, b]) => (y >= a && y < b ? b : y), Math.round(t / 5) * 5), resta = (t) => fim - t - fora.reduce((y, [a, b]) => y + Math.max(0, Math.min(b, fim) - Math.max(a, t)), 0), passo = (t) => Math.min(180, Math.max(60, resta(t) / r));
     const ultimo = tem.filter(eHora).sort().at(-1), l = [];
     for (let t = livre(ultimo ? minutos(ultimo) + passo(minutos(ultimo)) : acorda + 30); t <= fim; t = livre(t + passo(t))) l.push(t);
     return l;
@@ -1117,7 +1117,7 @@ const Regras = (() => {
 
   // Avisos curtos: um convite, sem cobrança. A frase muda a cada dia.
   const FRASES = { rotina: ['Bora?', 'Começar já conta.', 'Um passo de cada vez.', 'Você consegue.'], tarefa: ['Bora resolver?', 'Uma coisa a menos hoje.', 'Um passo já ajuda.'],
-    comida: ['Pausa para comer.', 'Hora de se cuidar.', 'Coma com calma.'], agua: ['Um copo agora?', 'Seu corpo agradece.', 'Goles pequenos também contam.', 'Pausa para um copo.'] };
+    comida: ['Pausa para comer.', 'Hora de se cuidar.', 'Coma com calma.'], agua: ['Mais uma garrafa?', 'Seu corpo agradece.', 'Goles pequenos também contam.', 'Pausa para beber água.'] };
   const frase = (q, n) => FRASES[q][n % FRASES[q].length];
   /** Lembretes com de < momento <= ate, em ordem. Item já feito não lembra. */
   function lembretes(e, de, ate) {
@@ -1131,8 +1131,8 @@ const Regras = (() => {
         if (!i.lembrete || !ocorre(i, data) || feito(e, i, data) || dispensado(e, i, data)) continue;
         const copos = coposDe(i), bebidos = copos && coposDoDia(e, i, data).length;
         if (copos) {
-          horasDaAgua(e, i, data).forEach((t, k) => por(n * 1440 + t, { id: i.id + ':' + data + ':' + t, titulo: 'Água: copo ' + (bebidos + 1) + ' de ' + copos,
-            corpo: !bebidos && !k ? 'Comece com um copo.' : copos - bebidos === 1 ? 'Só falta este!' : bebidos * 2 === copos && !k ? 'Metade já foi!' : frase('agua', n + bebidos + k) }));
+          horasDaAgua(e, i, data).forEach((t, k) => por(n * 1440 + t, { id: i.id + ':' + data + ':' + t, titulo: 'Água: garrafa ' + (bebidos + 1) + ' de ' + copos,
+            corpo: !bebidos && !k ? 'Comece pela primeira garrafa.' : copos - bebidos === 1 ? 'Só falta este!' : bebidos * 2 === copos && !k ? 'Metade já foi!' : frase('agua', n + bebidos + k) }));
           continue;
         }
         if (!i.hora) continue;

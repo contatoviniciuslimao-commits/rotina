@@ -209,7 +209,7 @@ const Voz = (() => {
   }
   /** Separa a frase em trechos, cada um com o seu comando. O que não é comando segue para `entender`. */
   function trechos(frase) {
-    const p = plano(frase), corta = /\s*[,;]\s*(?:e\s+)?|\s+e\s+(?!(?:meia|quinze|trinta|\d{1,2}(?::\d\d|h\d*)?)\b(?! (?:pag|copo))|(?:terminei|acabei|parei|sai) (?:as? )?\d)|\s+(?=(?:ja [a-z]+(?:ei|i)|bebi|li|comi|fiz|[a-z]{3,}ei)\b)/g, l = []; let de = 0;
+    const p = plano(frase), corta = /\s*[,;]\s*(?:e\s+)?|\s+e\s+(?!(?:meia|quinze|trinta|\d{1,2}(?::\d\d|h\d*)?)\b(?! (?:pag|copo|garraf))|(?:terminei|acabei|parei|sai) (?:as? )?\d)|\s+(?=(?:ja [a-z]+(?:ei|i)|bebi|li|comi|fiz|[a-z]{3,}ei)\b)/g, l = []; let de = 0;
     const cortes = [...p.matchAll(corta)].filter((m) => m[0].trim() || !/^\s+(?:terminei|acabei|parei) (?:as? )?\d/.test(p.slice(m.index)) && !/(?:^|\s)(?:ja|eu|me|nao|que|quando|hoje|ontem|anteontem|tambem|depois|o|a)$/.test(p.slice(0, m.index)));
     for (const [a, b] of [...cortes.map((m) => [m.index, m.index + m[0].length]), [p.length, p.length]]) {
       const t = p.slice(de, a).trim(), ant = l.at(-1);
@@ -304,8 +304,8 @@ const Voz = (() => {
         };
         const pag = p.match(new RegExp(`\\b(?:(mais) )?${N2} (?:(mais) )?pag`)), leitura = alvos.find((a) => a.paginas);
         if (c === 'feito' && pag && leitura) return comHora({ ...r, acao: 'paginas', alvo: leitura.id, opcoes: [leitura.id], n: num(pag[2]), mais: !!(pag[1] || pag[3]) });
-        const gole = p.match(new RegExp(`\\b${N2} copos?\\b`)), ml = p.match(/\b(\d+(?:[.,]\d+)?)\s*(ml|l|litros?)\b/), agua = alvos.find((a) => a.copos);
-        if (agua && /\b(?:copos?|agua)\b/.test(p) && /\b(?:beb|tom)\w+|\bcopos?\b/.test(p)) return comHora({ ...r, acao: c === 'feito' ? 'copos' : 'menosCopo', alvo: agua.id, opcoes: [agua.id], n: gole ? num(gole[1]) : ml ? Math.max(1, Math.round((parseFloat(ml[1].replace(',', '.')) * (ml[2] === 'ml' ? 1 : 1000)) / Regras.COPO)) : 1 });
+        const gole = p.match(new RegExp(`\\b${N2} (copos?|garrafas?)\\b`)), ml = p.match(/\b(\d+(?:[.,]\d+)?)\s*(ml|l|litros?)\b/), agua = alvos.find((a) => a.copos);
+        if (agua && /\b(?:copos?|garrafas?|agua)\b/.test(p) && /\b(?:beb|tom|ench)\w+|\b(?:copos?|garrafas?)\b/.test(p)) return comHora({ ...r, acao: c === 'feito' ? 'copos' : 'menosCopo', alvo: agua.id, opcoes: [agua.id], n: gole ? (gole[2][0] === 'g' ? num(gole[1]) : Math.max(1, Math.round((num(gole[1]) * 250) / Regras.COPO))) : ml ? Math.max(1, Math.round((parseFloat(ml[1].replace(',', '.')) * (ml[2] === 'ml' ? 1 : 1000)) / Regras.COPO)) : 1 });
         let e = escolher(x.s, alvos, c, o);
         if (!e.opcoes.length && verboAntes) e = escolher(verboAntes + ' ' + x.s, alvos, c, o);
         // "Treinei de novo": o que já estava marcado ganha uma vez a mais, só nesse dia.
@@ -364,7 +364,7 @@ const Voz = (() => {
 
   function pergunta(t, hoje, agora, alvos) {
     const p = plano(t), x = ler(t, hoje, agora), data = /\bontem\b/.test(p) ? Regras.somar(hoje, -1) : x.data || hoje;
-    if (/\b(?:agua|copos?)\b/.test(p)) return { sobre: 'agua', data };
+    if (/\b(?:agua|copos?|garrafas?)\b/.test(p)) return { sobre: 'agua', data };
     if (/\bpaginas?\b|\b(?:eu li|leitura)\b/.test(p)) return { sobre: 'paginas', data };
     if (/\bcompra/.test(p)) return { sobre: 'compras' };
     if (/\blembretes?\b/.test(p)) return { sobre: 'lembretes' };
