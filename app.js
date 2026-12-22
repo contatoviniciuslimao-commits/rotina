@@ -230,7 +230,7 @@ const diasBonus = (i) => { const l = (i.bonus || []).filter((x) => !(i.obriga ||
 function repeticao(i) {
   if (i.emEspera) return `${repeticao({ ...i, emEspera: '' })}. Espera: ${esc(i.emEspera)}`;
   const r = i.repete, n = r.cada || 1;
-  if (r.tipo === 'nunca') return i.data ? '' : 'Sem data';
+  if (r.tipo === 'nunca') return i.categoria === 'rotina' ? `Só ${quando(i.data)}` : i.data ? '' : 'Sem data';
   if (i.soTrab && r.tipo === 'diaria' && n === 1) return 'Nos dias de trabalho';
   if (r.tipo === 'diaria') return n === 1 ? (i.opcional === 'folga' ? 'Todo dia, opcional nas folgas' : i.opcional === 'dias' ? `Obrigatória: ${diasDe(i.obriga)}. Opcional nos outros dias${diasBonus(i)}` : 'Todo dia') : `A cada ${n} dias`;
   if (r.tipo === 'mensal') return `Todo dia ${r.dia} do mês`;
@@ -768,7 +768,7 @@ function horasDaRotina(i) {
 const pausada = (i) => (i.pausas || []).find((p) => p.ate >= hoje);
 function telaRotina() {
   const lidas = (i) => { const n = [0, 1, 2, 3, 4, 5, 6].reduce((s, k) => s + Regras.paginasDoDia(estado, i, Regras.somar(hoje, -k)), 0); return n ? `. ${n} páginas em 7 dias` : ''; };
-  const l = estado.itens.filter((i) => i.categoria === 'rotina').sort(porHora);
+  const l = estado.itens.filter((i) => i.categoria === 'rotina' && !(i.repete.tipo === 'nunca' && i.data < hoje)).sort(porHora);
   const pontos = (i) => [6, 5, 4, 3, 2, 1, 0].map((k) => { const d = Regras.somar(hoje, -k); return `<i class="${Regras.feito(estado, i, d) ? 's' : Regras.ocorre(i, d) && !Regras.naoConta(estado, i, d) ? 'n' : ''}"></i>`; }).join('');
   return `<section class="simples">${topo(hoje)}<h1>Rotina</h1><p>O que se repete nos seus dias. As marcas são os últimos 7 dias.</p>
     ${l.length ? carta(l.map((i) => { const s = Regras.sequencia(estado, i, hoje); return `<div class="linha"><button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b><small>${pausada(i) ? `Pausada até ${dataCurta(pausada(i).ate)}` : repeticao(i) + horasDaRotina(i)}${i.menor ? `. Por enquanto: ${esc(i.menor.texto)}` : ''}${lidas(i)}</small><span class="pontos">${pontos(i)}</span></button><span class="seq"><strong>${s}</strong>${s === 1 ? 'seguida' : 'seguidas'}</span></div>`; }))
@@ -1011,7 +1011,7 @@ function desenharFolha() {
     return;
   }
   const r = f.repete, rot = f.categoria === 'rotina', foco = document.activeElement?.closest('dialog') && document.activeElement.id;
-  const tipos = [...(rot ? [] : [['nunca', 'Não repete']]), ['diaria', 'Por dia'], ['semanal', 'Por semana'], ['mensal', 'Por mês']];
+  const tipos = [...(rot ? [] : [['nunca', 'Não repete']]), ['diaria', 'Por dia'], ['semanal', 'Por semana'], ['mensal', 'Por mês'], ...(rot ? [['nunca', 'Só um dia, sem repetir']] : [])], umDia = rot && r.tipo === 'nunca';
   const c = {
     tipo: `<label class="rotulo">Repetição<select class="campo" id="f-tipo" name="tipo">${opcoes(tipos, r.tipo)}</select></label>`,
     dias: r.tipo === 'semanal' ? `<div class="dias" role="group" aria-label="Dias da semana">${LETRAS.map((l, k) => `<button type="button" id="ds-${k}" data-a="ds" data-id="${k}" aria-label="${DIAS[k]}" aria-pressed="${r.dias.includes(k)}">${l}</button>`).join('')}</div>` : '',
@@ -1042,7 +1042,7 @@ function desenharFolha() {
   c.soCasa = rot && f.id !== Regras.DESENHO ? `<label class="chave"><span>Só dá para fazer em casa<small>Se à noite você disser que está fora, não conta</small></span><input type="checkbox" role="switch" name="soCasa"${Regras.precisaCasa(f) ? ' checked' : ''}></label>` : '';
   const nomeTipo = rot ? 'rotina' : avulso ? 'lembrete' : 'tarefa';
   // O essencial fica à vista; o resto espera em "Mais opções".
-  const [vista, resto] = avulso ? [`<div><div class="par">${c.data.replace('>Data<', '>Avisar no dia<')}${c.hora.replace('>Horário<', '>Às<')}</div><p class="legenda">Opcional. Em branco, ele só fica guardado na lista.</p></div>`, c.tipo + campoArea(f) + c.lembrete] : rot ? [c.periodo + c.minimo + c.tipo + c.dias + c.doMes + (c.horaTrab ? `<div><div class="par">${c.hora}${c.horaTrab}</div><p class="legenda">Deixe o segundo vazio para usar o mesmo horário todo dia.</p></div>` : c.hora), c.cada + c.data + campoArea(f) + c.cuida + c.copos + c.depois + c.espera + c.passa + c.opcional + c.segue + c.soTrab + c.soCasa + c.lembrete]
+  const [vista, resto] = avulso ? [`<div><div class="par">${c.data.replace('>Data<', '>Avisar no dia<')}${c.hora.replace('>Horário<', '>Às<')}</div><p class="legenda">Opcional. Em branco, ele só fica guardado na lista.</p></div>`, c.tipo + campoArea(f) + c.lembrete] : rot ? [c.periodo + c.minimo + c.tipo + (umDia ? c.data : '') + c.dias + c.doMes + (!umDia && c.horaTrab ? `<div><div class="par">${c.hora}${c.horaTrab}</div><p class="legenda">Deixe o segundo vazio para usar o mesmo horário todo dia.</p></div>` : c.hora), c.cada + (umDia ? '' : c.data) + campoArea(f) + c.cuida + c.copos + c.depois + c.espera + c.passa + c.opcional + c.segue + c.soTrab + c.soCasa + c.lembrete]
     : [`<div class="par">${c.data}${c.hora}</div>`, c.tipo + c.dias + c.doMes + c.cada + c.espera + campoArea(f) + c.lembrete];
   folha.innerHTML = `<form data-f="salvar">${cabeca((f.id ? 'Editar ' : avulso ? 'Novo ' : 'Nova ') + nomeTipo, f.id && 'Apagar ' + nomeTipo)}
     ${f.id ? '' : `<div class="segmento">${Object.entries(TIPOS).map(([k, t]) => `<button type="button" id="cat-${k}" data-a="categoria" data-id="${k}" aria-pressed="${k === nomeTipo}">${t}</button>`).join('')}</div>`}
@@ -1112,6 +1112,7 @@ function lerFolha() {
   f.repete = { ...f.repete, tipo: d.get('tipo'), cada: +(d.get('cada') || 1), dia: +(d.get('dia') || f.repete.dia || 1) };
   if (d.has('data')) f.data = d.get('data');
   if (d.get('inicio')) f.inicio = d.get('inicio');
+  if (f.categoria === 'rotina' && f.repete.tipo === 'nunca') { f.data ||= dia < hoje ? hoje : dia; f.inicio = f.data; }
   if (d.has('horaTrab')) f.horaTrab = d.get('horaTrab').slice(0, 5);
   f.hora = (d.get('hora') || '').slice(0, 5); f.lembrete = d.has('lembrete'); f.antes = +d.get('antes');
   if (f.hora && f.periodo !== undefined) f.periodo = Regras.periodoDaHora(f.hora);
@@ -1130,7 +1131,7 @@ function mostrarOnde(id) {
   const i = estado.porId.get(id); if (!i) return 'Salvo.';
   if (i.categoria !== 'rotina') return ehLembrete(i) ? `"${i.nome}" está nos lembretes${i.data ? `, com aviso ${quando(i.data)} às ${i.hora}` : ''}.` : 'Salvo.';
   const x = Regras.doDia(estado, dia).find((y) => y.id === id);
-  if (!x) { const d = Regras.proximaOcorrencia(i, hoje); return d ? `"${i.nome}" começa ${quando(d)}.` : `"${i.nome}" está na aba Rotina.`; }
+  if (!x) { const d = Regras.proximaOcorrencia(i, hoje); return d ? `"${i.nome}" ${i.repete.tipo === 'nunca' ? `fica para ${quando(d)}` : `começa ${quando(d)}`}.` : `"${i.nome}" está na aba Rotina.`; }
   const p = Regras.noPeriodo(estado, x, dia, hoje, horaAgora()).em;
   if (aba === 'hoje') { periodo = p; desenhar(); }
   return `"${i.nome}" está em ${PERIODOS[p][0]}.`;
@@ -1171,21 +1172,31 @@ function folhaFalar(f) {
     <label class="rotulo">Ou escreva do seu jeito<textarea class="campo" id="fala" name="texto" rows="4" maxlength="1000" placeholder="Ex.: banhei das 11 às 11:15. Comprar desodorante. O que falta hoje?">${esc(f.texto)}</textarea></label>
     <p class="legenda" id="fala-aviso" role="status">${esc(f.aviso || 'Crie, marque como feito, mude, apague ou pergunte. Se você fez algo que ainda não existe, eu crio e marco.')}</p>
     <div class="rodape"><button class="botao">Continuar</button></div></form>`;
-  const campo = (k, x) => `<div class="par${x.tipo === 'rotina' ? '' : ' alta'}"><label class="rotulo">Tipo<select class="campo" name="v-tipo-${k}">${opcoes([...Object.entries(TIPOS).filter(([t]) => !x.feito || t !== 'lembrete'), ['meta', 'Meta de hoje']], x.tipo)}</select></label>
-    ${x.tipo === 'rotina' ? `<label class="rotulo">Onde fica<select class="campo" name="v-per-${k}">${opcoes([...PERIODOS.map(([t], p) => [p, t]), ['', 'Livre']], x.periodo ?? '')}</select></label>` : x.tipo === 'meta' || x.feito || x.repete.tipo !== 'nunca' ? '' : `<label class="rotulo">${x.tipo === 'lembrete' ? 'Avisar no dia' : 'Data'}<input class="campo" type="date" name="v-data-${k}" value="${x.data}"></label>`}
+  const campo = (k, x, umDia = x.tipo === 'hoje', soHoje = (x.feito?.data || x.data || hoje) === hoje ? 'Só hoje' : 'Só um dia') => `<div class="par${x.tipo === 'rotina' ? '' : ' alta'}"><label class="rotulo">Tipo<select class="campo" name="v-tipo-${k}">${opcoes([['hoje', soHoje], ...Object.entries(TIPOS).filter(([t]) => !x.feito || t !== 'lembrete'), ['meta', 'Meta de hoje']], x.tipo)}</select></label>
+    ${x.tipo === 'rotina' || umDia ? `<label class="rotulo">Onde fica<select class="campo" name="v-per-${k}">${opcoes([...PERIODOS.map(([t], p) => [p, t]), ...(umDia ? [] : [['', 'Livre']])], x.periodo ?? '')}</select></label>` : ''}${x.tipo === 'rotina' || x.tipo === 'meta' || x.feito || x.repete.tipo !== 'nunca' ? '' : `<label class="rotulo">${x.tipo === 'lembrete' ? 'Avisar no dia' : 'Data'}<input class="campo" type="date" name="v-data-${k}" value="${x.data}"></label>`}
     ${x.tipo === 'meta' || (x.feito && x.tipo !== 'rotina') ? '' : `<label class="rotulo">${x.tipo === 'rotina' ? 'Horário ideal' : 'Horário'}<input class="campo" type="time" name="v-hora-${k}" value="${x.hora}"></label>`}
     ${x.feito && x.tipo !== 'meta' ? `<label class="rotulo">${x.feito.data === hoje ? 'Feito às' : `Feito ${quando(x.feito.data)}, às`}<input class="campo" type="time" name="v-fez-${k}" value="${x.feito.hora || (x.feito.data === hoje && !x.feito.semHora ? horaAgora() : '')}"></label>` : ''}</div>`;
   return `<form data-f="falar">${cabeca(f.itens.length === 1 ? 'Entendi assim' : `Entendi ${f.itens.length} coisas`)}
-    ${f.itens.map((x, k) => x.acao ? cartaoComando(x, k) : `<div class="entendido"><div class="nome"><input class="campo" name="v-nome-${k}" maxlength="120" required autocomplete="off" aria-label="Nome" value="${esc(x.nome)}"><button type="button" data-a="tirarFalado" data-id="${k}" aria-label="Tirar ${esc(x.nome)}">${svg('fechar')}</button></div>${campo(k, x)}${x.repete.tipo !== 'nunca' && x.tipo !== 'meta' ? `<p class="legenda">${repeticao(x)}${x.tipo === 'rotina' && Regras.ehExercicio(x.nome) ? '. Obrigatória na segunda, quarta e sexta, na hora do treino da manhã. Opcional nos outros dias, com bônus na terça e na quinta' : ''}</p>` : ''}</div>`).join('')}
+    ${f.itens.map((x, k) => x.acao ? cartaoComando(x, k) : `<div class="entendido"><div class="nome"><input class="campo" name="v-nome-${k}" maxlength="120" required autocomplete="off" aria-label="Nome" value="${esc(x.nome)}"><button type="button" data-a="tirarFalado" data-id="${k}" aria-label="Tirar ${esc(x.nome)}">${svg('fechar')}</button></div>${campo(k, x)}${x.tipo === 'hoje' ? '<p class="legenda">Fica só nesse dia, na lista do período. Não vira rotina e não tira XP se não der.</p>' : ''}${x.repete.tipo !== 'nunca' && x.tipo !== 'meta' ? `<p class="legenda">${repeticao(x)}${x.tipo === 'rotina' && Regras.ehExercicio(x.nome) ? '. Obrigatória na segunda, quarta e sexta, na hora do treino da manhã. Opcional nos outros dias, com bônus na terça e na quinta' : ''}</p>` : ''}</div>`).join('')}
     <div class="rodape"><p class="erro" id="f-erro" role="alert"></p><div class="par"><button type="button" class="botao leve" data-a="falarDeNovo">Voltar</button><button class="botao">${f.troca !== undefined ? 'Salvar' : f.itens.some((x) => x.acao) ? 'Confirmar' : f.itens.length === 1 ? 'Criar' : 'Criar ' + f.itens.length}</button></div></div></form>`;
 }
 function entenderFala() {
-  const f = rascunho, { pergunta, itens: l = [] } = Voz.pedir(f.texto, hoje, horaAgora(), alvosDaVoz());
+  const f = rascunho, { pergunta, registro, pensamento, itens: l = [] } = Voz.pedir(f.texto, hoje, horaAgora(), alvosDaVoz());
   if (pergunta) { f.resposta = responder(pergunta); f.texto = f.aviso = ''; desenharFolha(); folha.scrollTop = 0; return; }
+  if (registro) return abrirRegistroFalado(registro);
+  if (pensamento) { guardarRascunho('falar'); const d = doDiario(hoje), g = guardados[d.id] || d; abrirFolha({ ...g, pensamento: [g.pensamento, pensamento].filter(Boolean).join(' ').slice(0, 400) }, true); return; }
   if (!l.length) { f.aviso = f.texto.trim() ? 'Não entendi. Tente algo como "comprar desodorante" ou "já tomei banho".' : 'Fale ou escreva o que você precisa.'; return desenharFolha(); }
-  // Marcar, anotar e criar valem na hora, com Desfazer e Ajustar. Mudar, apagar e o que deixou dúvida passam pela conferência.
-  if (l.every((x) => (x.acao ? NA_HORA.includes(x.acao) && x.alvo && !x.futura && x.n !== 0 : x.claro)) && !erroDoPedido(l, f)) return fazerPedido(l, f);
+  // Tudo passa pela conferência: a pessoa vê o que foi entendido e confirma.
   f.aviso = ''; f.itens = l; desenharFolha(); folha.scrollTop = 0;
+}
+/** "Registro da tarde: ansiedade 6": abre o registro do momento já marcado, para conferir e salvar. */
+function abrirRegistroFalado({ momento, texto }) {
+  guardarRascunho('falar'); folha.close();
+  const m = momento || momentoAgora(), k = 'd:' + hoje + ':' + m, r = doDiario(hoje).momentos?.[m];
+  textoLido = r?.texto || '';
+  const f = guardados[k] || { id: k, tipo: 'registro', data: hoje, momento: m, notas: { ...(r?.notas || {}) }, texto: r?.texto || '', emCasa: m === 'noite' ? doDiario(hoje).emCasa || '' : '' };
+  abrirFolha(f, true);
+  if (texto) entenderRegistro(texto, f.texto.trim());
 }
 /** Registro do dia: marca as notas e o "em casa" que foram ditos. Pela voz, o que acabou de ser dito vale; no texto escrito, só preenche o que está em branco.
  *  Devolve se marcou algo. Nada é salvo aqui: a pessoa confere e salva. */
@@ -1202,7 +1213,8 @@ function entenderRegistro(falado, antes = '') {
 /** Trocar o tipo na conferência acerta a repetição. */
 function trocarTipo(k) {
   lerFolha(); const x = rascunho.itens[k];
-  if (x.tipo === 'rotina') { if (x.repete.tipo === 'nunca') x.repete = { ...x.repete, tipo: 'diaria', cada: 1 }; x.periodo ??= x.hora ? Regras.periodoDaHora(x.hora) : periodoAberto(); }
+  if (x.tipo === 'hoje') { x.repete = { ...x.repete, tipo: 'nunca' }; x.data = x.feito?.data || x.data || hoje; x.periodo ??= x.hora ? Regras.periodoDaHora(x.hora) : periodoAberto(); }
+  else if (x.tipo === 'rotina') { if (x.repete.tipo === 'nunca') x.repete = { ...x.repete, tipo: 'diaria', cada: 1 }; x.periodo ??= x.hora ? Regras.periodoDaHora(x.hora) : periodoAberto(); }
   else if (x.tipo === 'lembrete' || x.feito) { x.repete = { ...x.repete, tipo: 'nunca' }; if (x.feito) x.data = x.feito.data; }
   desenharFolha(); folha.querySelector(`[name=v-tipo-${k}]`).focus();
 }
@@ -1234,6 +1246,11 @@ function fazerPedido(itens, f) {
   ultimoPedido = null;
   const novos = l.map((x) => {
     if (x.tipo === 'meta') return { id: novoId('m'), tipo: 'meta', data: hoje, texto: x.nome, feita: !!x.feito, criada: Date.now() };
+    if (x.tipo === 'hoje') {
+      const d = x.feito?.data || x.data || hoje, h = x.feito ? '' : x.hora, i = { ...novoItem('rotina'), id: novoId('i'), nome: x.nome, hora: h, data: d, inicio: d, repete: { tipo: 'nunca', cada: 1, dias: [], dia: 1 } };
+      if (h) i.periodo = Regras.periodoDaHora(h); else if (x.periodo === undefined) delete i.periodo; else i.periodo = x.periodo;
+      return i;
+    }
     const i = { ...novoItem(x.tipo), id: novoId('i'), inicio: x.feito && x.feito.data < hoje ? x.feito.data : hoje, nome: x.nome, hora: x.feito && x.tipo !== 'rotina' ? '' : x.hora, data: x.tipo === 'rotina' ? '' : x.data, repete: { ...x.repete } };
     if (x.tipo === 'rotina') { if (x.periodo === undefined && !x.hora) delete i.periodo; else i.periodo = x.hora ? Regras.periodoDaHora(x.hora) : x.periodo; if (x.soTrab) i.soTrab = true; if (Regras.ehExercicio(x.nome)) Object.assign(i, { opcional: 'dias', obriga: [1, 3, 5], bonus: [2, 4], fixa: true }); }
     else if (x.tipo === 'tarefa' && x.hora && !x.data && x.repete.tipo === 'nunca') i.data = x.hora > horaAgora() ? hoje : Regras.somar(hoje, 1);
@@ -1642,7 +1659,7 @@ let seletorEmUso = false;
 document.addEventListener('pointerdown', () => { seletorEmUso = !!document.activeElement?.matches('#folha :is(input[type=date], input[type=time], select)'); }, true);
 document.addEventListener('click', (e) => {
   if (e.target === folha) { if (seletorEmUso) document.activeElement?.blur(); else fecharFolha(); return; }
-  if (e.target.closest('#falar')) return abrirFalar();
+  if (e.target.closest('#falar')) { abrirFalar(); if (!rascunho.itens && !rascunho.resposta) ouvir(); return; }
   if (e.target.closest('#novo')) return abrirNovo(aba === 'tarefas' ? 'tarefa' : 'rotina');
   const b = e.target.closest('[data-a]');
   if (b) ACOES[b.dataset.a](b.dataset.id, b);

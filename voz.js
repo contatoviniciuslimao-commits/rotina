@@ -34,7 +34,7 @@ const Voz = (() => {
   }
 
   // ---------- separar os pedidos ----------
-  const CHAMADA = '(?:(?:por favor|tambem|eu|me|pode|preciso(?: de)?|quero|queria|tenho que|tem que|nao (?:me )?deixa(?:r)? (?:eu )?esquecer(?: de)?|(?:me )?lembr[ae](?:r|-me)?(?: de)?|adicion[ae]r?|coloc[ae]|coloque|cri[ae]r?|anot[ae]|inclu[ia]r?|bot[ae]|poe)\\s+)';
+  const CHAMADA = '(?:(?:por favor|tambem|eu|me|pode|preciso(?: de)?|quero|queria|vou|bora|tenho que|tem que|nao (?:me )?deixa(?:r)? (?:eu )?esquecer(?: de)?|(?:me )?lembr[ae](?:r|-me)?(?: de)?|adicion[ae]r?|coloc[ae]|coloque|cri[ae]r?|anot[ae]|inclu[ia]r?|bot[ae]|poe)\\s+)';
   const PEDE = new RegExp(`^(?:me lembr|lembrar|lembrete|adicion|cria|crie|coloca|coloque|anota|anote|inclu|bota |poe |nao (?:me )?deixa|(?:uma |um )?(?:rotina|tarefa|meta|lembrete)\\b)`);
   const naoVerbo = /^(?:bar|par|mar|ar|lar|celular|colar|acucar|lugar|colher|mulher|talher|por|cor|flor|super|hamburguer|particular|\w*(?:d|t|s|l|n|i|h|m)or)$/;
   const verbo = (t) => { const p = t.replace(new RegExp('^' + CHAMADA + '*'), '').match(/^[a-z]+/); return !!p && /(?:ar|er|ir|or)$/.test(p[0]) && !naoVerbo.test(p[0]); };
@@ -105,6 +105,9 @@ const Voz = (() => {
     // período: "de manhã", "à noite". "Café da manhã" e "lanche da tarde" são nomes, e ficam.
     const per = [...plano(x.s).matchAll(/(^|\S*)\s+(?:de|da|pela|a|na|no periodo da) (manha|tarde|noite|madrugada)\b/g)].find((y) => !/^(?:cafe|lanche)$/.test(y[1]));
     if (per) { x.periodo = PERIODO[per[2]]; const a = per.index + per[1].length; x.s = x.s.slice(0, a) + ' ' + x.s.slice(per.index + per[0].length); }
+    // "De novo" e "agora" dizem que é coisa de hoje, não o nome do que fazer.
+    if (tirar(/\b(?:de novo|outra vez|mais uma vez|novamente)\b/)) x.denovo = true;
+    if (tirar(/\b(?:agora(?: mesmo)?|mais tarde|daqui a pouco|logo mais|ainda hoje)\b/)) { x.logo = true; dia(hoje); }
     if (h && h[0] < 24 && h[1] < 60) {
       let [a, b, d] = h; const p = d && d !== 'certa' ? PERIODO[d] : d ? null : x.periodo;
       if (d !== 'certa' && a < 12) {
@@ -117,7 +120,7 @@ const Voz = (() => {
     return x;
   }
 
-  const INICIO = new RegExp('^(?:' + CHAMADA.slice(0, -4) + ')\\b|(?:e|ai|entao|oi|de|do|da|o|a|os|as|um|uma|uns|umas|que|para|pra|no|na|nova|novo|minha|meu|ir)\\b|[-,:;.!?])\\s*');
+  const INICIO = new RegExp('^(?:' + CHAMADA.slice(0, -4) + ')\\b|(?:e|ai|entao|oi|de|do|da|o|a|os|as|um|uma|uns|umas|que|para|pra|no|na|nova|novo|minha|meu|ir(?! (?:a|ao|aos|as|na|no|nas|nos|para|pra|pro|em)\\b))\\b|[-,:;.!?])\\s*');
   const FIM = /(?:\s+(?:de|da|do|em|no|na|nos|nas|as|a|o|e|para|pra|por|que|com|ate|pelas)|[\s,:;.!?-])+$/;
   function nomear(s) {
     s = s.replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim();
@@ -137,7 +140,7 @@ const Voz = (() => {
   function entender(texto, hoje, agora) {
     const saida = [];
     for (const frase of texto.normalize('NFC').split(/[.!?;]+(?:\s+|$)|\n+/).filter((t) => t.trim())) {
-      const l = pedacos(frase).map((p) => ({ ...ler(p, hoje, agora), compra: compra(plano(p)), pedido: PEDE.test(plano(p)) || (verbo(plano(p)) && !/^nao /.test(plano(p))) }));
+      const l = pedacos(frase).map((p) => ({ ...ler(p, hoje, agora), compra: compra(plano(p)), quer: /\b(?:quero|queria|vou|preciso|tenho que|pretendo|bora)\b/.test(plano(p)), pedido: PEDE.test(plano(p)) || (verbo(plano(p)) && !/^nao /.test(plano(p))) }));
       // "Tomar banho e escovar os dentes toda noite": o que está dito uma vez vale para os dois.
       l.forEach((x, k) => {
         const perto = (f) => l.slice(k + 1).find(f) || l.slice(0, k).reverse().find(f);
@@ -150,14 +153,16 @@ const Voz = (() => {
       });
       for (const x of l) {
         const { repete, data = '', soTrab } = x.final, hora = x.hora || '', dito = x.final.tipo;
-        for (const nome of x.compra ? separarCompras(x.s) : [nomear(x.s)].filter(Boolean)) {
-          const periodo = hora ? Regras.periodoDaHora(hora) : x.final.periodo ?? Regras.periodoPeloNome(nome) ?? undefined;
+        // "Agora de noite quero treinar de novo": coisa de um dia só, na lista do dia, sem virar rotina.
+        const umDia = !repete && !dito && !x.compra && (x.denovo || x.logo || ((hora || x.final.periodo !== undefined) && x.quer));
+        for (const nome of x.compra ? separarCompras(x.s) : [nomear(x.s)].filter(Boolean).map((n) => (umDia && x.denovo ? n + ' de novo' : n))) {
+          const periodo = hora ? Regras.periodoDaHora(hora) : x.final.periodo ?? (umDia && x.logo ? Regras.periodoDaHora(agora) : undefined) ?? Regras.periodoPeloNome(nome) ?? (umDia ? Regras.periodoDaHora(agora) : undefined);
           const raro = repete && (repete.tipo === 'mensal' || (repete.tipo === 'diaria' && repete.cada >= 7));
-          const tipo = repete ? (dito === 'rotina' || (dito !== 'tarefa' && !raro && !x.compra) ? 'rotina' : 'tarefa')
+          const tipo = umDia ? 'hoje' : repete ? (dito === 'rotina' || (dito !== 'tarefa' && !raro && !x.compra) ? 'rotina' : 'tarefa')
             : dito ? dito : x.compra ? 'lembrete' : data ? 'tarefa' : hora || x.final.periodo !== undefined ? 'rotina' : 'lembrete';
           // `claro`: dá para criar sem perguntar. Uma frase solta, sem verbo nem dia, passa pela conferência.
           const claro = x.pedido || x.compra || !!(dito || repete || ((data || hora) && !/^nao\b/.test(plano(nome))));
-          saida.push({ tipo, nome, claro, data: tipo === 'rotina' || tipo === 'meta' ? '' : data, hora, ...(tipo === 'rotina' && periodo !== undefined ? { periodo } : {}), ...(soTrab && tipo === 'rotina' ? { soTrab: true } : {}),
+          saida.push({ tipo, nome, claro, data: tipo === 'hoje' ? data || hoje : tipo === 'rotina' || tipo === 'meta' ? '' : data, hora, ...((tipo === 'rotina' || tipo === 'hoje') && periodo !== undefined ? { periodo } : {}), ...(soTrab && tipo === 'rotina' ? { soTrab: true } : {}),
             repete: repete || { tipo: tipo === 'rotina' ? 'diaria' : 'nunca', cada: 1, dias: [], dia: 1 } });
         }
       }
@@ -303,6 +308,9 @@ const Voz = (() => {
         if (agua && /\b(?:copos?|agua)\b/.test(p) && /\b(?:beb|tom)\w+|\bcopos?\b/.test(p)) return comHora({ ...r, acao: c === 'feito' ? 'copos' : 'menosCopo', alvo: agua.id, opcoes: [agua.id], n: gole ? num(gole[1]) : ml ? Math.max(1, Math.round((parseFloat(ml[1].replace(',', '.')) * (ml[2] === 'ml' ? 1 : 1000)) / Regras.COPO)) : 1 });
         let e = escolher(x.s, alvos, c, o);
         if (!e.opcoes.length && verboAntes) e = escolher(verboAntes + ' ' + x.s, alvos, c, o);
+        // "Treinei de novo": o que já estava marcado ganha uma vez a mais, só nesse dia.
+        const outra = c === 'feito' && x.denovo && alvos.find((y) => y.id === e.alvo)?.fez;
+        if (outra) e = { alvo: '', opcoes: [] };
         const a = alvos.find((y) => y.id === e.alvo); if (c === 'feito' && a?.paginas) return comHora({ ...r, ...e, acao: 'paginas', n: 0 });
         const y = comHora({ ...r, ...e });
         if (c !== 'feito' || e.alvo) return y;
@@ -312,6 +320,7 @@ const Voz = (() => {
         const semHora = !y.hora && x.periodo !== undefined && !!foi && Regras.periodoDaHora(foi) !== x.periodo;
         if (!novo) return { ...y, vazio: true, ...(semHora ? { semHora } : {}) };
         const { certo, ...base } = novo, criado = { ...base, claro: true, feito: { data, hora: y.hora || '', ini: y.ini || '', ...(semHora ? { semHora } : {}) } };
+        if (outra || x.denovo) Object.assign(criado, { tipo: 'hoje', nome: criado.nome + ' de novo', data, periodo: x.periodo ?? (foi ? Regras.periodoDaHora(foi) : undefined), repete: { tipo: 'nunca', cada: 1, dias: [], dia: 1 } });
         if (e.opcoes.length || !certo || y.futura) return { ...y, novo: criado, ...(y.futura && !e.opcoes.length ? { alvo: 'novo' } : {}) };
         return criado;
       };
@@ -364,7 +373,23 @@ const Voz = (() => {
   }
 
   /** Tudo o que foi pedido: { pergunta } ou { itens }, com comandos (`acao`) e coisas novas na ordem em que foram ditas. */
+  // ---------- registro do dia e pensamento, ditos na tela inicial ----------
+  const PENSA = /^(?:(?:(?:quero|vou|pode) )?(?:anota|anotar|anote|registra|registrar|guarda|guardar) (?:(?:um|o|esse|este|meu) )?pensamento(?: que)?|(?:tive|to tendo|estou tendo) (?:um |o |esse )?pensamento(?: de| que)?|pensamento|(?:eu )?(?:pensei|to pensando|estou pensando|fico pensando|me peguei pensando) que\b)(?:\s*[:,.-]\s*|\s+|$)/;
+  const REGISTRA = /^(?:(?:quero|vou|pode|preciso) )?(?:(?:fazer|abrir|anotar|registrar|preencher) )?(?:(?:o|meu|um) )?(?:registro|relatorio)(?: d[aoe] (manha|tarde|noite|hoje|dia))?(?=\s*(?:$|[:,.-]|(?:tristeza|ansiedade|raiva|felicidade|hoje|agora|eu|to|estou|me)\b))\s*[:,.-]?\s*/;
+  const SENTE_FRASE = /^(?:hoje )?(?:eu )?(?:estou|to|me sinto|me senti|estou me sentindo|to me sentindo|ando|tenho andado)\s+(?:(?:muito|meio|um pouco|bem|bastante|super|tao) )?(?:triste|feliz|ansios[oa]|irritad[oa]|com raiva|nervos[oa]|mal|cansad[oa]|desanimad[oa]|tranquil[oa]|deprimid[oa]|sozinh[oa]|preocupad[oa]|estressad[oa]|angustiad[oa]|animad[oa]|frustrad[oa])\b/;
+  const EM_CASA = /^(?:eu )?(?:ja )?(?:estou|to) (?:aqui )?em casa\b|^(?:eu )?(?:vou|quero) dormir fora\b/;
+  /** { pensamento } ou { registro: { momento, texto } }, ou null se o pedido é outra coisa. */
+  function doDia(texto) {
+    const t = texto.normalize('NFC').trim(), e = plano(t).match(ENCHE), base = e ? t.slice(e[0].length) : t, p = plano(base);
+    const m = p.match(PENSA);
+    if (m && base.length > m[0].length) return { pensamento: base.slice(m[0].length).trim().replace(/^./, (c) => c.toUpperCase()) };
+    const r = p.match(REGISTRA), resto = r ? base.slice(r[0].length).trim() : base;
+    if (r || SENTE_FRASE.test(p) || EM_CASA.test(p) || Object.keys(registro(t).notas).length) return { registro: { momento: r && PERIODO[r[1]] !== undefined ? ['manha', 'tarde', 'noite'][PERIODO[r[1]]] : EM_CASA.test(p) ? 'noite' : '', texto: resto } };
+    return null;
+  }
+
   function pedir(texto, hoje, agora, alvos) {
+    const dia = doDia(texto); if (dia) return dia;
     const itens = [];
     for (const frase of texto.normalize('NFC').split(/[.!?;]+(?:\s+|$)|\n+/).filter((t) => t.trim())) {
       for (const x of trechos(frase)) {
@@ -412,5 +437,5 @@ const Voz = (() => {
       : /(?<!\b(?:nao|quando|se|quando eu|se eu|ainda nao) )\b(?:estou|to|cheguei) (?:aqui )?em casa\b/.test(p) ? 'sim' : '';
     return { notas, emCasa, texto: limpo.trim().replace(/^./, (c) => c.toUpperCase()) };
   }
-  return { entender, dividir, nomear, pedir, parecido, registro };
+  return { entender, dividir, nomear, pedir, parecido, registro, doDia };
 })();

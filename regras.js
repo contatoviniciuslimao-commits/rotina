@@ -969,7 +969,8 @@ const Regras = (() => {
   function perdaDoDia(e, data) {
     let p = 0;
     for (const i of doDia(e, data)) {
-      if (feito(e, i, data) || naoConta(e, i, data) || (i.repete.tipo !== 'nunca' && data <= i.inicio)) continue;
+      // Rotina de um dia só é um extra que a pessoa se propôs: não fazer não pune.
+      if (feito(e, i, data) || naoConta(e, i, data) || (i.repete.tipo !== 'nunca' && data <= i.inicio) || (i.categoria === 'rotina' && i.repete.tipo === 'nunca')) continue;
       p += i.id === DESENHO ? PERDA.desenho : PERDA.item;
     }
     p += metasDoDia(e, data).filter((m) => !m.feita && !m.levada).length * PERDA.meta;
