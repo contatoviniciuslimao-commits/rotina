@@ -275,7 +275,7 @@ const Voz = (() => {
       const f = faixa(t); if (f) return { t: f.s, ini: f.ini, fim: f.fim, certa: f.certa };
       let m = plano(t).match(new RegExp(`\\s*\\b(?:(?:ha|faz|tem) ${DURA}(?: atras)?|${DURA} atras)\\b`));
       if (m && data === hoje) { const n = paraMin(agora) - emMinutos(m, m[1] || m[4] ? 1 : 5); if (n >= 0) return { t: t.slice(0, m.index) + t.slice(m.index + m[0].length), fim: n, certa: true }; }
-      m = plano(t).match(new RegExp(`\\s*\\b(?:(?:por|durante|uns|umas) )*${DURA}\\b`));
+      m = plano(t).match(new RegExp(`\\s*\\b(?<!\\b(?:as|a|das|pelas|umas|ate|ate as|la pelas) )(?:(?:por|durante|uns|umas) )*${DURA}\\b`));
       if (!m) return { t };
       const resto = t.slice(0, m.index) + t.slice(m.index + m[0].length), x = ler(resto, hoje, agora), dura = emMinutos(m, 1);
       if (x.hora) return { t: resto, dura };
@@ -319,6 +319,8 @@ const Voz = (() => {
         // "Fiz de manhã", dito à tarde: não se sabe a hora, então ela fica em branco.
         const semHora = !y.hora && x.periodo !== undefined && !!foi && Regras.periodoDaHora(foi) !== x.periodo;
         if (!novo) return { ...y, vazio: true, ...(semHora ? { semHora } : {}) };
+        // "Terminei o relatório": sem o verbo sobraria só "Relatório".
+        if (/^(?:eu )?(?:ja )?(?:terminei|acabei|finalizei|completei|conclui) (?!de )/.test(plano(limpa(t))) && !/^\S+[aei]r(?:-se)?(?:\s|$)/.test(plano(novo.nome))) novo.nome = 'Terminar ' + novo.nome.replace(/^./, (l) => l.toLowerCase());
         const { certo, ...base } = novo, criado = { ...base, claro: true, feito: { data, hora: y.hora || '', ini: y.ini || '', ...(semHora ? { semHora } : {}) } };
         if (outra || x.denovo) Object.assign(criado, { tipo: 'hoje', nome: criado.nome + ' de novo', data, periodo: x.periodo ?? (foi ? Regras.periodoDaHora(foi) : undefined), repete: { tipo: 'nunca', cada: 1, dias: [], dia: 1 } });
         if (e.opcoes.length || !certo || y.futura) return { ...y, novo: criado, ...(y.futura && !e.opcoes.length ? { alvo: 'novo' } : {}) };

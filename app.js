@@ -9,6 +9,14 @@ const ICONE = {
   hoje: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', rotina: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
   tarefas: '<path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6.500h8M12 13.500h8M12 20.500h8"/>', nivel: '<path d="M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.800z"/>', ajustes: '<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.500"/><circle cx="8" cy="16" r="2.500"/>',
 };
+Object.assign(ICONE, {
+  higiene: '<path d="M4 12h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM7 12V6.500a2 2 0 0 1 4 0M7.500 19l-1 2M16.500 19l1 2"/>', dentes: '<path d="M12 6.500C10.500 5 8.500 4.500 7 5.200 4.500 6.300 5 9.500 6 12c.8 2 .8 7 2.500 7 1.500 0 1.300-4.500 3.500-4.500s2 4.500 3.500 4.500c1.700 0 1.700-5 2.500-7 1-2.500 1.500-5.700-1-6.800-1.500-.7-3.500-.2-5 1.300z"/>',
+  sono: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>', comida: '<path d="M8 4v16M5 4v4a3 3 0 0 0 6 0V4M16 20V4c2.500 1 3.500 4 3.500 8H16"/>', cafe: '<path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3v3M12.500 3v3M4 21h13"/>',
+  agua: '<path d="M12 3.500c3.600 4.200 6 7.300 6 10.500a6 6 0 0 1-12 0c0-3.200 2.400-6.300 6-10.500z"/>', movimento: '<path d="M6.500 7v10M17.500 7v10M3.500 9.500v5M20.500 9.500v5M6.500 12h11"/>', casa: '<path d="M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-5h4v5"/>', cama: '<path d="M3 19V6M3 16h18M21 19v-6a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="12" r="1.500"/>',
+  estudo: '<path d="M12 6.500C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v13"/>', desenho: '<path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19zM14 6.500L17.500 10"/>', outros: '<circle cx="12" cy="12" r="8"/><path d="M8.500 12.200l2.500 2.500 4.500-5"/>', sair: '<path d="M5 8h14v11H5zM9 8V6a3 3 0 0 1 6 0v2"/>',
+  metas: '<path d="M6 21V4M6 5h11l-2 3.500 2 3.500H6"/>', lembrete: '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 21h4"/>', registro: '<path d="M5 5h14v11h-8l-4 4v-4H5zM9 9.500h6M9 12.500h4"/>', ideia: '<path d="M9 17.500h6M10 21h4M8.500 14.500a6 6 0 1 1 7 0c-.6.500-.8 1.200-.8 3H9.300c0-1.800-.2-2.500-.8-3z"/>',
+  sol: '<circle cx="12" cy="12" r="3.500"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', tarde: '<path d="M3 18h18M6 14a6 6 0 0 1 12 0M12 3v2.500M4.500 7.500L6 9M19.500 7.500L18 9M8 21h8"/>', relogio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>',
+});
 const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONE[n]}</svg>`;
 const dois = (n) => String(n).padStart(2, '0');
 const chaveHoje = (d = new Date()) => d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate());
@@ -220,6 +228,13 @@ function desenhar(deFora) {
 }
 addEventListener('focusout', () => setTimeout(() => redesenhar && desenhar(true)));
 
+/** O ladrilho de cor e ícone de cada assunto. O nome refina o ícone: café, cama, sair. */
+function peca(i) {
+  const tema = i.tema || (i.categoria === 'tarefa' ? (ehLembrete(i) ? 'lembrete' : 'tarefas') : Regras.tema(i)), n = String(i.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const icone = ['tarefas', 'lembrete'].includes(tema) ? tema : /\bcafe\b/.test(n) ? 'cafe' : /\bcama\b/.test(n) ? 'cama' : /\b(levantar|acordar|despertar)\b/.test(n) ? 'sol' : /\bsair\b/.test(n) ? 'sair' : tema;
+  return `<span class="peca t-${/\bcafe\b/.test(n) && tema === 'outros' ? 'comida' : tema}" aria-hidden="true">${svg(icone)}</span>`;
+}
+const litros = (n) => ((n * Regras.COPO) / 1000).toFixed(1).replace('.', ',').replace(',0', '') + ' L';
 const marca = (acao, id, on, nome, data = '') =>
   `<button type="button" class="marca" role="checkbox" aria-checked="${on}" aria-label="${esc(nome)}" data-a="${acao}" data-id="${esc(id)}" data-dia="${data}"><i>${svg('ok')}</i></button>`;
 
@@ -255,15 +270,15 @@ function copoCheio(parte) {
 function linhaAgua(i, data) {
   const total = Regras.coposDe(i), n = Regras.coposDoDia(estado, i, data).length, ok = Regras.feito(estado, i, data), prox = data === hoje && proximaAgua(i);
   const botao = (acao, txt, nome, off) => `<button type="button" data-a="${acao}" data-id="${esc(i.id)}" data-dia="${data}" aria-label="${nome}: ${esc(i.nome)}"${off ? ' disabled' : ''}>${txt}</button>`;
-  return `<div class="linha agua${ok ? ' feita' : ''}"><span class="gota" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5c3.6 4.2 6 7.3 6 10.5a6 6 0 0 1-12 0c0-3.2 2.4-6.3 6-10.5z"/></svg></span>
-    <button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b><small>${ok ? `${total} garrafas. Meta batida` : prox ? `${n} de ${total}, próxima ${prox}` : `${n} de ${total} garrafas`}</small><span class="copos" aria-hidden="true">${Array.from({ length: total }, (_, k) => `<i${k < n ? ' class="s"' : ''}></i>`).join('')}</span></button>
+  return `<div class="linha agua${ok ? ' feita' : ''}">${peca(i)}
+    <button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b><small>${ok ? `${litros(n)}. Meta batida` : `${litros(n).slice(0, -2)} de ${litros(total)}${prox ? `, próxima ${prox}` : ''}`}</small></button>
     <div class="conta-copos" role="group" aria-label="Garrafas de água">${botao('menosCopo', '−', 'Tirar uma garrafa', !n || data > hoje)}${copoCheio(n / total)}${botao('copo', '+', 'Somar uma garrafa', ok || data > hoje)}</div></div>`;
 }
 /** A leitura conta em páginas: o toque abre a ficha para anotar quantas. */
 function linhaPaginas(i, data, perdida) {
   const ideal = Regras.paginasDe(i), min = Regras.minimoDe(i), n = Regras.paginasDoDia(estado, i, data), ok = Regras.feito(estado, i, data), quando = i.hora && !ok ? i.hora + '. ' : '';
   const sub = ok ? (n ? `${n} ${n === 1 ? 'página' : 'páginas'}${n >= ideal ? '. Ideal batido' : `, ideal ${ideal}`}` : 'Feita') : perdida ? 'Não feita' : n ? `${n} de ${min}, o mínimo` : `${quando}Mínimo ${min}${ideal > min ? `, ideal ${ideal}` : ''}`;
-  return `<div class="linha${ok ? ' feita' : ''}">${marca('anotar', i.id, ok, 'Anotar páginas de ' + i.nome, data)}
+  return `<div class="linha${ok ? ' feita' : ''}">${peca(i)}
     <button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b><small><span${perdida ? ' class="tarde"' : ''}>${sub}</span></small></button>
     <button type="button" class="hora" data-a="anotar" data-id="${esc(i.id)}" data-dia="${data}" aria-label="${n ? 'Corrigir' : 'Anotar'} páginas de ${esc(i.nome)}"><i>${n ? `${n} pág.` : 'Anotar'}</i></button></div>`;
 }
@@ -277,15 +292,14 @@ function linha(i, data, { atraso, detalhe, ajusta, perdida } = {}) {
   const ok = Regras.feito(estado, i, data), origem = ajusta && !ok && ORIGEM[Regras.origemDaHora(estado, i, data)], era = origem && Regras.horaBase(estado, i, data);
   const de = ajusta && !ok && i.depois && !['hoje', 'lista'].includes(Regras.origemDaHora(estado, i, data)) && Regras.origemDe(estado, i, data);
   const normal = de && data <= hoje && !Regras.feito(estado, de, data) && Regras.noPeriodo(estado, de, data, hoje, horaAgora()).perdida ? `Sem o check de: ${esc(de.nome)}` : de ? `${minutosTexto(i.depois.min)} depois de: ${esc(de.nome)}` : ajusta && !ok && !i.hora && data >= hoje && Regras.horaPrevista(estado, i, data) ? 'Previsão do app' : ajusta && data && Regras.origemDaHora(estado, i, data) === 'fixo' ? 'Horário fixo, com o treino da manhã' : ajusta && data && Regras.emParte(i) && Regras.opcionalEm(estado, i, data) ? (Regras.temBonus(i, data) ? `Bônus de ${Regras.XP.bonus} XP${ok ? '' : ' se fizer'}` : 'Quando der') : detalhe ?? repeticao(i);
-  const sub = atraso ? 'Era para ' + quando(atraso) : perdida ? (Regras.ehRefeicao(i) ? 'Refeição não feita' : 'Não feita') : data && Regras.dispensado(estado, i, data) ? 'Só em casa. Desta vez não conta' : i.menor && !ok ? `Por enquanto: ${esc(i.menor.texto)}` : origem ? `${era && era !== i.hora ? `Ideal ${era}, ` : ''}${origem === ORIGEM.hoje && dia === hoje ? 'só hoje' : origem === ORIGEM.costume && era > i.hora ? 'pelos seus checks' : origem}`.replace(/^./, (c) => c.toUpperCase()) : (ajusta && data && Regras.opcionalEm(estado, i, data) ? 'Opcional. ' : '') + normal;
+  const sub = atraso ? `Era para ${quando(atraso)}` : perdida ? (Regras.ehRefeicao(i) ? 'Refeição não feita' : 'Não feita') : data && Regras.dispensado(estado, i, data) ? 'Só em casa. Desta vez não conta' : i.menor && !ok ? `Por enquanto: ${esc(i.menor.texto)}` : origem ? `${era && era !== i.hora ? `Ideal ${era}, ` : ''}${origem === ORIGEM.hoje && dia === hoje ? 'só hoje' : origem === ORIGEM.costume && era > i.hora ? 'pelos seus checks' : origem}`.replace(/^./, (c) => c.toUpperCase()) : (ajusta && data && Regras.opcionalEm(estado, i, data) ? 'Opcional. ' : '') + normal;
   const r = ok && dados.registros[Regras.idFeito(i.id, data)], durou = r && eHora(r.ini) && eHora(r.as) ? `Das ${r.ini} às ${r.as}` : '';
-  return `<div class="linha${ok ? ' feita' : ''}">${marca('feito', i.id, ok, 'Concluir ' + i.nome, data || '')}
+  return `<div class="linha${ok ? ' feita' : ''}${atraso ? ' atrasada' : ''}">${peca(i)}
     <button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b>${durou || sub ? `<small><span${(atraso || perdida) && !durou ? ' class="tarde"' : ''}>${durou || sub}</span></small>` : ''}</button>
-    ${horaDaLinha(i, data, ajusta)}</div>`;
+    ${horaDaLinha(i, data, ajusta)}${data > hoje && !ok && i.categoria === 'rotina' ? '' : marca('feito', i.id, ok, 'Concluir ' + i.nome, data || '')}</div>`;
 }
 const carta = (l) => `<div class="carta">${l.join('')}</div>`;
 const porHora = (a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.nome.localeCompare(b.nome, 'pt-BR');
-const conta = (t, data) => { const l = t.filter((i) => !Regras.naoConta(estado, i, data)); return `<span>${l.filter((i) => Regras.feito(estado, i, data)).length} de ${l.length}</span>`; };
 
 const topo = (d, botoes = '') => `<div class="topo"><img src="selo.png" width="48" height="48" alt="Limão Design"><span>${+d.slice(8)} de ${MESES[+d.slice(5, 7) - 1]}</span>${botoes}</div>`;
 
@@ -295,10 +309,11 @@ const AREAS = { artistico: 'Artístico', profissional: 'Profissional', vida: 'Vi
 function missaoDesenho() {
   const i = dados.registros[Regras.DESENHO];
   if (!i || i.apagado || !Regras.ocorre(i, dia)) return '';
+  const [m, n] = [Regras.manhaDoDia(estado, dia), Regras.noiteDoDia(estado, dia, dia === hoje ? horaAgora() : '')], lista = [m, n].find((x) => x?.passos?.some((p) => p.ligado === 'desenho')), passo = lista?.passos.find((p) => p.ligado === 'desenho'), livre = lista?.livre?.id === passo?.id && lista?.livre, h = passo?.em || Regras.horaDe(estado, i, dia);
   const ok = Regras.feito(estado, i, dia), s = Regras.sequencia(estado, i, dia), vale = Regras.xpDesenho(ok ? s : s + 1);
-  const texto = ok ? `+${vale} XP` : dia < hoje ? 'Não desenhou. A sequência parou aqui.' : dia > hoje ? 'Missão de todo dia' : `Vale ${vale} XP. Cinco minutos já contam.`;
-  return `<div class="missao">${marca('feito', i.id, ok, 'Concluir ' + i.nome, dia)}<button type="button" class="abrir" data-a="editar" data-id="${i.id}"><b>${esc(i.nome)}</b><small>${texto}</small></button>
-    <span class="seq"><strong>${s}</strong>${s === 1 ? 'dia' : 'dias'}</span></div>`;
+  const texto = ok ? `+${vale} XP` : dia < hoje ? 'Não desenhou. A sequência parou aqui.' : dia > hoje ? 'Missão de todo dia' : `${h ? `Às ${h}. ` : ''}Vale ${vale} XP`;
+  return `<div class="missao"><span class="peca" aria-hidden="true">${svg('desenho')}</span><button type="button" class="abrir" data-a="editar" data-id="${i.id}"><b>${esc(i.nome)}</b><small>${texto}</small></button>
+    ${s ? `<span class="seq"><strong>${s}</strong>${s === 1 ? 'dia' : 'dias'}</span>` : ''}${marca('feito', i.id, ok, 'Concluir ' + i.nome, dia)}</div>`;
 }
 
 // O humor é a pose inteira: um arquivo em personagem/. Os cuidados são camadas transparentes por cima, na mesma medida,
@@ -323,15 +338,33 @@ function lerPersonagem(j) {
   return { humor, ruins, bons, titulo: nomes.join(' e ') || 'de boa', imagens };
 }
 function quadroPersonagem(j) {
-  const { humor, ruins, bons, titulo, imagens } = lerPersonagem(j);
-  const lista = (l) => { const n = l.slice(0, 2).map(esc); return l.length > 2 ? `${n.join(', ')} e mais ${l.length - 2}` : n.join(' e '); };
-  const porque = (r) => (r.tarefas ? `${r.itens.length === 1 ? 'Tarefa atrasada' : 'Tarefas atrasadas'}: ` : r.metas ? 'Metas que ficaram para trás: ' : r.faltas ? `${r.faltas === 1 ? 'Última vez' : `Últimas ${r.faltas} vezes`} sem fazer: ` : 'Melhorando, continue: ') + lista(r.itens);
+  const { humor, titulo, imagens } = lerPersonagem(j), { cuidados } = Regras.personagem(estado, hoje, j);
+  const l = Object.entries(cuidados).filter(([, c]) => c.estado).sort(([, a], [, b]) => a.nivel - b.nivel), agua = estado.itens.find((i) => Regras.coposDe(i)), ontem = Regras.somar(hoje, -1);
+  const porque = (k, c) => {
+    if (k === 'agua' && agua) { const r = estado.porId && dados.registros[Regras.idFeito(agua.id, hoje)], d = r?.copos?.length ? hoje : ontem, n = Regras.coposDoDia(estado, agua, d).length, de = dados.registros[Regras.idFeito(agua.id, d)]?.de || Regras.coposDe(agua); return `${d === hoje ? 'Hoje' : 'Ontem'}: ${litros(n)} de ${litros(de)}`; }
+    if (k === 'tarefas') return c.estado === 'ruim' ? `${c.itens.length} ${c.itens.length === 1 ? 'atrasada' : 'atrasadas'}` : 'Feitas hoje';
+    if (c.estado === 'bem') return c.nivel === 3 ? 'Firme' : 'Melhorando';
+    if (!c.faltas) return 'Melhorando';
+    const n = `${c.faltas} ${c.faltas === 1 ? 'falta' : 'faltas'}`; // o tema segue a rotina mais parada, então a tela diz qual é
+    return k === 'dentes' ? `${n}. Vale com manhã e noite` : k === 'metas' ? `${c.faltas} ${c.faltas === 1 ? 'dia' : 'dias'} com meta aberta` : `${esc(c.itens[0])}${c.itens.length > 1 ? ` e mais ${c.itens.length - 1}` : ''}: ${n}`;
+  };
+  const cartao = ([k, c]) => `<div class="cuidado ${c.estado}">${peca({ tema: k })}<p><b>${REACOES[k][0]}</b><small>${porque(k, c)}</small><span class="medida" role="img" aria-label="${c.estado === 'bem' ? 'Vai bem' : 'Pede atenção'}, ${Math.abs(c.nivel)} de 3">${[1, 2, 3].map((n) => `<i${n <= Math.abs(c.nivel) ? ' class="s"' : ''}></i>`).join('')}</span></p></div>`;
   return `<div class="palco" role="img" aria-label="Seu personagem está ${titulo}">${imagens}</div>
-    <div class="carta caixa humor"><h2>${titulo}</h2>${HUMOR[humor] ? `<p>${HUMOR[humor]}</p>` : ''}
-      ${ruins.map((r) => `<p><b>${maiuscula(r.nome)}</b>${porque(r)}.</p>`).join('')}
-      ${ruins.length ? '<p class="legenda">Cada dia sem fazer piora um pouco. Fazer hoje já melhora.</p>' : ''}
-      ${bons.length ? `<p><b>Melhorando</b>${maiuscula(bons.map((b) => b.nome).join(', '))}.</p>` : ''}
-      ${ruins.length || bons.length ? '' : '<p>Ele reage a todas as suas rotinas, tarefas e metas. Conforme você marca, ele muda.</p>'}</div>`;
+    <div class="humor"><h2>${maiuscula(titulo)}</h2><p>${HUMOR[humor] || 'Ele reage ao que você marca nas rotinas, tarefas e metas.'}</p></div>
+    ${l.length ? `<div class="cuidados">${l.map(cartao).join('')}</div><p class="legenda sinais"><span class="ruim">Laranja: pede atenção.</span> <span class="bem">Verde: vai bem.</span> Fazer hoje já melhora.</p>` : ''}`;
+}
+/** Onde melhorar, com os números dos últimos sete dias e um passo para testar. */
+function pontosDeAtencao() {
+  const { melhorar, bem } = Regras.atencao(estado, hoje); if (!melhorar.length && !bem.length) return '';
+  const vezes = (n) => `${n} ${n === 1 ? 'página' : 'páginas'}`;
+  const texto = (x) => {
+    if (x.meta) { const f = Math.max(0, x.meta - x.media); return [`Média de ${litros(x.media)} por dia. Falta em média ${litros(f)}, ${f < 1.25 ? 'cerca de uma garrafa' : `cerca de ${Math.round(f)} garrafas`}.`, x.periodo === null ? 'Comece com uma garrafa ao acordar.' : `${['De manhã', 'À tarde', 'À noite'][x.periodo]} é quando você menos bebe. Tente terminar uma garrafa nesse período.`]; }
+    if (x.paginas) return [`Média de ${vezes(Math.round(x.media))}, e o mínimo é ${x.paginas}.`, x.media ? 'Você já começou. Mais algumas por dia chegam lá.' : 'Duas páginas já contam em parte.'];
+    return [x.vezes ? `${x.feitos} de ${x.dias} escovações.` : `${x.feitos} de ${x.dias} dias.`, x.vezes ? 'Deixar a escova à vista na pia ajuda a lembrar.' : x.hora ? `Quando deu certo, foi perto das ${x.hora}. Repetir esse horário ajuda.` : x.feitos ? 'Um horário fixo ajuda a não esquecer.' : 'Comece por uma versão menor, de dois minutos.'];
+  };
+  return `${melhorar.length ? `<h2>Pontos de atenção</h2><p class="nota">Os últimos 7 dias, até ontem.</p>${carta(melhorar.map((x) => { const [a, b] = texto(x);
+    return `<div class="ponto">${peca(x.item || { tema: x.tema })}<div><b>${esc(x.nome)}</b><p>${a}</p><p class="dica">${b}</p><i class="barra" style="--p:${pct(x.taxa)}"></i></div>${x.item && x.item.id !== Regras.DESENHO ? `<button type="button" class="hora" data-a="${x.feitos || x.meta || x.paginas ? 'editar' : 'menorDe'}" data-id="${esc(x.item.id)}" aria-label="${x.feitos || x.meta || x.paginas ? 'Ajustar' : 'Diminuir'} ${esc(x.nome)}"><i>${x.feitos || x.meta || x.paginas ? 'Ajustar' : 'Diminuir'}</i></button>` : ''}</div>`; }))}` : ''}
+    ${bem.length ? `<h2>Indo bem</h2>${carta(bem.map((x) => `<div class="linha extrato">${peca(x.item || { tema: x.tema })}<b>${esc(x.nome)}</b><span class="hora">${pct(x.taxa)}</span></div>`))}` : ''}`;
 }
 
 const eHora = (v) => /^\d\d:\d\d$/.test(v || '');
@@ -343,11 +376,14 @@ let seguindo = '';
 
 // O que já foi feito vira uma linha só, que abre com um toque.
 const abertas = new Set();
-function feitas(nome, l, data, texto = '') {
+function feitas(nome, l, texto = '') {
   if (!l.length) return '';
-  return `<details class="feitas" data-d="${nome}"${abertas.has(nome) ? ' open' : ''}><summary>${texto ? '' : svg('ok')}${l.length} ${texto || (l.length === 1 ? 'feita' : 'feitas')}</summary>${texto ? '' : '<p class="legenda">Fez em outra hora? Toque no horário para corrigir.</p>'}${carta(l.map((i) => linha(i, data, { ajusta: true })))}</details>`;
+  return `<details class="feitas" data-d="${nome}"${abertas.has(nome) ? ' open' : ''}><summary>${texto ? '' : svg('ok')}${l.length} ${texto || (l.length === 1 ? 'feita' : 'feitas')}</summary>${texto ? '' : '<p class="legenda">Fez em outra hora? Toque no horário para corrigir.</p>'}${carta(l)}</details>`;
 }
-document.addEventListener('toggle', (e) => { const n = e.target.dataset?.d; if (n) abertas[e.target.open ? 'add' : 'delete'](n); }, true);
+/** Uma gaveta: o assunto e o resumo em uma linha, e o resto com um toque. `auto` = já nasce aberta. */
+const fechadas = new Set();
+const gaveta = (nome, icone, titulo, sub, corpo, auto) => `<details class="gaveta" data-d="g-${nome}"${abertas.has('g-' + nome) || (auto && !fechadas.has('g-' + nome)) ? ' open' : ''}><summary><span class="peca" aria-hidden="true">${svg(icone)}</span><span><b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</span></summary><div class="caixa">${corpo}</div></details>`;
+document.addEventListener('toggle', (e) => { const n = e.target.dataset?.d; if (n) { abertas[e.target.open ? 'add' : 'delete'](n); fechadas[e.target.open ? 'delete' : 'add'](n); } }, true);
 
 // ---------- registro do dia e relatório ----------
 const TRAVAS = { cansaco: 'Cansaço', tempo: 'Falta de tempo', animo: 'Falta de ânimo', esqueci: 'Esqueci', dificil: 'Era difícil demais', imprevisto: 'Imprevisto' };
@@ -358,18 +394,16 @@ const MOMENTO = { manha: ['Manhã', 'Como você acordou?'], tarde: ['Tarde', 'Co
 const EM_CASA = { sim: 'Sim', volto: 'Não, mas volto hoje', fora: 'Não, vou dormir fora' };
 const momentoAgora = () => { const h = horaAgora(); return h < '11' ? 'manha' : h < '17' ? 'tarde' : 'noite'; };
 
-/** Três registros por dia, escritos pela pessoa. Ficam sempre no mesmo lugar, preenchidos ou não. */
-function meusRegistros() {
-  const m = doDiario(dia).momentos || {};
-  return `<p class="periodo" id="registros">Meus registros</p><div class="momentos">${Object.entries(MOMENTO).map(([k, [t]]) => { const r = m[k], agora = !r && dia === hoje && momentoAgora() === k;
-    return `<button type="button" data-a="registrar" data-id="${k}"${dia > hoje ? ' disabled' : ''}${agora ? ' class="agora"' : ''}><b>${t}</b>${r ? `${Object.entries(Regras.MEDIDAS).filter(([m]) => Regras.notaDe(r, m) !== null).map(([m, t]) => `<span>${t} ${Regras.notaDe(r, m)}</span>`).join('') || '<span>Anotado</span>'}` : `<span>${dia > hoje ? 'Depois' : 'Escrever'}</span>`}</button>`; }).join('')}</div>`;
+/** O registro de cada período, escrito pela pessoa, é uma linha da lista. */
+function linhaRegistro({ momento: k, ok, hora }) {
+  const r = doDiario(dia).momentos?.[k], notas = r && Object.entries(Regras.MEDIDAS).filter(([m]) => Regras.notaDe(r, m) !== null).map(([m, t]) => `${t} ${Regras.notaDe(r, m)}`).join(', ');
+  return `<div class="linha${ok ? ' feita' : ''}"><span class="peca t-registro" aria-hidden="true">${svg('registro')}</span><button type="button" class="abrir" data-a="registrar" data-id="${k}"${dia > hoje ? ' disabled' : ''}><b>Registro da ${MOMENTO[k][0].toLowerCase()}</b><small>${r ? notas || 'Anotado' : MOMENTO[k][1]}</small></button>${dia > hoje ? '' : `<button type="button" class="hora" data-a="registrar" data-id="${k}" aria-label="${r ? 'Ver' : 'Escrever'} o registro da ${MOMENTO[k][0].toLowerCase()}"><i>${r ? 'Ver' : 'Escrever'}</i></button>`}</div>`;
 }
 
 function fecharDia() {
   if (dia > hoje) return '';
-  const d = doDiario(dia), p = Regras.progresso(estado, dia);
-  return `<h2>Fechar o dia</h2>
-    ${p.feitos < p.total ? `<p class="periodo">O que atrapalhou?</p><div class="fichas" role="group" aria-label="O que atrapalhou">${Object.entries(TRAVAS).map(([k, t]) => `<button type="button" data-a="trava" data-id="${k}" aria-pressed="${(d.travas || []).includes(k)}">${t}</button>`).join('')}</div>` : ''}
+  const d = doDiario(dia), p = Regras.placar(estado, dia, hoje, horaAgora());
+  return `${p.feitos < p.total ? `<p>O que atrapalhou hoje?</p><div class="fichas" role="group" aria-label="O que atrapalhou">${Object.entries(TRAVAS).map(([k, t]) => `<button type="button" data-a="trava" data-id="${k}" aria-pressed="${(d.travas || []).includes(k)}">${t}</button>`).join('')}</div>` : ''}
     <button type="button" class="botao leve largo" data-a="pensamento">${d.pensamento ? 'Ver o pensamento anotado' : 'Anotar um pensamento'}</button>
     ${dia === hoje && Regras.precisaDeApoio(estado, hoje) ? APOIO : ''}`;
 }
@@ -383,12 +417,10 @@ function saida(x) {
   }
   return dia === hoje && x.sair && min(agora) >= min(x.sair) - 90 && agora < x.entra ? '<button type="button" class="botao largo sai" data-a="sair">Saí de casa</button>' : '';
 }
-/** Compromissos do iCloud neste dia. */
-function compromissosDoDia() {
-  const l = Regras.compromissos(estado, dia);
-  const linhaDe = (x) => { const i = Regras.interpretar(estado, x), onde = { casa: 'em casa', fora: x.l || 'fora de casa', lembrete: 'só um lembrete' }[i.onde] || x.l;
-    return `<small>${esc([!x.h && 'O dia todo', x.f && 'Até ' + x.f, onde].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()))}</small>${x.h && !i.onde ? '<small class="duvida">É em casa ou fora? Toque para dizer.</small>' : ''}`; };
-  return l.length ? `<div class="bloco contorno"><h2>Compromissos</h2><div class="compromissos">${carta(l.map((x) => `<div class="linha"><button type="button" class="abrir" data-a="compromisso" data-id="${esc(x.t)}"><b>${esc(x.t)}</b>${linhaDe(x)}</button>${x.h ? `<span class="hora">${x.h}</span>` : ''}</div>`))}</div></div>` : '';
+/** Um compromisso do iCloud na lista do dia. */
+function linhaCompromisso({ comp: x }) {
+  const i = Regras.interpretar(estado, x), onde = { casa: 'em casa', fora: x.l || 'fora de casa', lembrete: 'só um lembrete' }[i.onde] || x.l;
+  return `<div class="linha"><span class="peca t-compromisso" aria-hidden="true">${svg('hoje')}</span><button type="button" class="abrir" data-a="compromisso" data-id="${esc(x.t)}"><b>${esc(x.t)}</b><small>${esc([!x.h && 'O dia todo', x.f && 'Até ' + x.f, onde].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()))}</small>${x.h && !i.onde ? '<small class="duvida">É em casa ou fora? Toque para dizer.</small>' : ''}</button>${x.h ? `<span class="hora">${x.h}</span>` : ''}</div>`;
 }
 function caixaAgenda() {
   const links = linksDaAgenda(), a = agenda?.quais === links.join('|') ? agenda : null;
@@ -414,25 +446,26 @@ function chuva(x) {
   return `<p class="chuva"><b>${ida && volta ? 'Chuva provável na ida e na volta' : ida ? 'Chuva provável na ida' : volta ? 'Chuva provável na volta: leve guarda-chuva' : 'Chuva pouco provável'}</b>Chance de ${x.chuvaIda}% na ida${x.chuvaVolta === null ? '' : ` e de ${x.chuvaVolta}% na volta`}.</p>`;
 }
 /** O tipo do dia: trabalho, com os caminhos e a hora de sair, ou folga. */
-function cartaoDia() {
+function gavetaDia() {
   const t = estado.ajustes.trabalho;
-  if (!Regras.temTrabalho(estado)) return dia === hoje ? `<div class="carta tipo-dia"><div class="caixa"><p><b>Você trabalha em dias fixos?</b>Conte seus horários e caminhos, e o app separa trabalho de folga.</p><button type="button" class="botao leve" data-a="trabalho">Contar meus horários</button></div></div>` : '';
-  const x = Regras.expediente(estado, dia), agora = horaAgora();
-  const fer = Regras.feriado(estado, dia);
+  if (!Regras.temTrabalho(estado)) return dia === hoje ? gaveta('dia', 'sair', 'Você trabalha em dias fixos?', 'O app separa trabalho de folga', '<button type="button" class="botao leve" data-a="trabalho">Contar meus horários</button>') : '';
+  const x = Regras.expediente(estado, dia), agora = horaAgora(), fer = Regras.feriado(estado, dia);
   const trocar = `<button type="button" class="trocar" data-a="expediente">${x ? 'É folga neste dia' : 'Vou trabalhar neste dia'}</button>`;
-  if (!x) return `<div class="carta tipo-dia"><div class="caixa"><p><b>${fer && !fer.facultativo ? 'Feriado: ' + esc(fer.nome) : 'Folga'}</b>${dia === hoje ? 'O dia é seu. Uma coisa que te faça bem já conta.' : 'Dia livre.'}</p>${trocar}</div></div>`;
+  if (!x) return gaveta('dia', 'casa', fer && !fer.facultativo ? 'Feriado: ' + esc(fer.nome) : 'Folga', dia === hoje ? 'O dia é seu' : 'Dia livre', `<p>Uma coisa que te faça bem já conta.</p>${trocar}`);
   const encaixe = dia >= hoje && Regras.sugestoes(estado, hoje).find((s) => s.tipo === 'encaixe');
-  const escolhida = estado.diario.get(dia)?.rota, semTempo = t.rotas.some((r) => !r.min);
+  const escolhida = estado.diario.get(dia)?.rota, semTempo = t.rotas.some((r) => !r.min), saiu = estado.diario.get(dia)?.saiu;
   const caminho = (r) => {
     const s = Regras.sairAs(estado, r), passou = dia === hoje && s && minutosDe(agora) > minutosDe(s) + Regras.tolerancia(estado) && agora < x.entra;
     const deChuva = r.chuva && x.chuvaIda >= Regras.CHUVA;
     const info = [s && (passou ? `era para sair até ${s}` : `sair até ${s}`), r.pe && `${r.pe} min a pé`].filter(Boolean).join(', ');
     return `<button type="button" data-a="rota" data-id="${esc(r.id)}" aria-pressed="${r.id === escolhida}"${!escolhida && r.id === x.rota?.id ? ' class="indicado"' : ''}${dia > hoje ? ' disabled' : ''}><b>${esc(r.nome)}</b>${info || r.preferida || deChuva ? `<small>${[info, !escolhida && (deChuva ? 'melhor com chuva' : r.preferida && 'seu preferido')].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}</small>` : ''}</button>`;
   };
-  return `<div class="carta tipo-dia"><div class="caixa"><p><b>Trabalho, ${x.entra} às ${x.sai}</b>${x.chega ? (x.chegaDe !== x.chega ? `Em casa entre ${x.chegaDe} e ${x.chega}.` : `Em casa perto das ${x.chega}.`) : `Livre depois das ${x.sai}.`}</p>
-    ${fer?.facultativo ? `<p class="chuva"><b>${esc(fer.nome)}</b>É ponto facultativo: se a sua empresa folgar, toque em "É folga neste dia".</p>` : ''}${saida(x)}${encaixe ? `<div class="encaixe"><p>"${esc(encaixe.item.nome)}" às ${encaixe.antes} cai ${encaixe.ida ? 'quando você já saiu para o trabalho' : 'antes de você chegar em casa'}.</p><button type="button" class="botao leve" data-a="encaixar" data-id="${esc(encaixe.item.id)}">Usar ${encaixe.mudanca.horaTrab} nos dias de trabalho</button><button type="button" class="trocar" data-a="manter" data-id="${esc(encaixe.item.id)}">Deixar às ${encaixe.antes}</button></div>` : ''}
+  const botaoSair = saida(x), antes = dia > hoje || (dia === hoje && agora < x.entra), molhado = [x.chuvaIda >= Regras.CHUVA && 'ida', x.chuvaVolta >= Regras.CHUVA && 'volta'].filter(Boolean).join(' e na ');
+  const sub = [saiu ? `saiu às ${saiu}` : antes && x.sair ? `sair até ${x.sair}` : x.chega ? `em casa perto das ${x.chega}` : '', dia >= hoje && molhado && `chuva na ${molhado}`].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase());
+  return gaveta('dia', 'sair', `Trabalho, ${x.entra} às ${x.sai}`, sub, `${x.chega ? `<p>${x.chegaDe !== x.chega ? `Em casa entre ${x.chegaDe} e ${x.chega}.` : `Em casa perto das ${x.chega}.`}</p>` : ''}
+    ${fer?.facultativo ? `<p class="chuva"><b>${esc(fer.nome)}</b>É ponto facultativo: se a sua empresa folgar, toque em "É folga neste dia".</p>` : ''}${botaoSair}${encaixe ? `<div class="encaixe"><p>"${esc(encaixe.item.nome)}" às ${encaixe.antes} cai ${encaixe.ida ? 'quando você já saiu para o trabalho' : 'antes de você chegar em casa'}.</p><button type="button" class="botao leve" data-a="encaixar" data-id="${esc(encaixe.item.id)}">Usar ${encaixe.mudanca.horaTrab} nos dias de trabalho</button><button type="button" class="trocar" data-a="manter" data-id="${esc(encaixe.item.id)}">Deixar às ${encaixe.antes}</button></div>` : ''}
     ${chuva(x)}${t.rotas.length ? `<div class="caminhos" role="group" aria-label="Caminho de ida">${t.rotas.map(caminho).join('')}</div>` : ''}
-    ${semTempo ? '<button type="button" class="trocar" data-a="trabalho">Dizer quanto tempo cada caminho leva</button>' : ''}${trocar}</div></div>`;
+    ${semTempo ? '<button type="button" class="trocar" data-a="trabalho">Dizer quanto tempo cada caminho leva</button>' : ''}${trocar}`, botaoSair.startsWith('<button'));
 }
 
 const alternar = () => `<div class="segmento">${[['nivel', 'Personagem'], ['relatorio', 'Semana'], ['adiados', 'Adiados']].map(([a, t]) => `<button type="button" data-a="aba" data-id="${a}" aria-pressed="${a === aba}">${t}</button>`).join('')}</div>`;
@@ -474,8 +507,8 @@ function folgaTexto(c, limite, tolera) {
 }
 const passoFeito = (p) => !!p.marca && p.marca !== '-';
 /** A hora do passo: tocar abre o ajuste dos minutos ou, depois de marcado, o da hora em que foi feito. */
-function horaDoPasso(p, qual) {
-  const h = eHora(p.marca) ? p.marca : p.em;
+function horaDoPasso(p, qual, vale = '') {
+  const h = vale || (eHora(p.marca) ? p.marca : p.em);
   return p.ligado === 'registro' || (dia < hoje && !passoFeito(p)) ? `<span class="hora">${h}</span>` : `<button type="button" class="hora" data-a="ajustarPasso" data-id="${esc(p.id)}" data-lista="${qual}" aria-label="Ajustar ${esc(p.nome)}, ${h}"><i>${h}</i></button>`;
 }
 /** A manhã ou a noite que está acontecendo agora: fica aberta no topo do checklist. */
@@ -484,39 +517,32 @@ function vivas() {
   const h = horaAgora(), m = Regras.manhaDoDia(estado, hoje), n = Regras.noiteDoDia(estado, hoje), falta = (x) => !!x && !x.fora && x.feitos < x.passos.length;
   return { manha: falta(m) && h < m.entra, noite: falta(n) && h >= n.sai };
 }
-/** Os passos de antes do trabalho, com a hora de cada um. */
-function cartaoManha() {
-  if (Regras.trabalha(estado, dia) && !estado.ajustes.manhaTrab) return dia < hoje ? '' : `<div class="carta tipo-dia"><div class="caixa"><p><b>Manhã antes do trabalho</b>Conte os passos e quanto tempo cada um leva. O app diz se cabe até a hora de sair.</p><button type="button" class="botao leve" data-a="manhaTrab">Montar minha manhã</button></div></div>`;
+/** Como está a manhã, em uma frase, e os botões dela. Os passos ficam na lista do dia. */
+function resumoManha() {
+  if (Regras.trabalha(estado, dia) && !estado.ajustes.manhaTrab) return dia < hoje ? null : { frase: '<b>Manhã antes do trabalho</b>Conte os passos e quanto tempo cada um leva. O app diz se cabe até a hora de sair.', botoes: ['<button type="button" class="botao leve" data-a="manhaTrab">Montar minha manhã</button>'] };
   const agora = horaAgora(), vivo = dia === hoje && !estado.diario.get(dia)?.saiu, m = Regras.manhaDoDia(estado, dia, vivo ? agora : '');
-  if (!m) return '';
-  if (m.fora) return '<div class="carta tipo-dia"><div class="caixa"><p><b>Manhã fora de casa</b>Você disse que dormiria fora, então os passos da manhã não contam.</p></div></div>';
+  if (!m) return null;
+  if (m.fora) return { frase: '<b>Manhã fora de casa</b>Você disse que dormiria fora, então os passos da manhã não contam.', botoes: [] };
   const total = m.passos.length, pronto = m.feitos === total, aberta = dia > hoje || (dia === hoje && agora < m.entra), atraso = m.limite ? minutosDe(m.previsto) - minutosDe(m.limite) : 0, tolera = Regras.tolerancia(estado);
   const duracao = `${minutosTexto(m.passos.reduce((s, p) => s + p.min, 0))} no total, sem hora para sair.`;
   const comp = m.comp && (m.comp.sair === m.comp.h ? `${esc(m.comp.t)} às ${m.comp.h}${m.comp.onde === 'casa' ? ', em casa' : ''}.` : `${esc(m.comp.t)} às ${m.comp.h}: saia até as ${m.comp.sair}.`);
   const frase = comp && aberta ? (pronto ? `Tudo pronto. ${comp}` : atraso > 0 ? `${comp} <span class="erro">A lista passa ${minutosTexto(atraso)} disso.</span>` : m.livre ? `${comp} Dá para desenhar ${minutosTexto(m.livre.min)}.` : comp) : !m.limite || comp ? (pronto ? 'Tudo pronto. O resto do dia é seu.' : dia > hoje ? duracao : !aberta ? `${m.feitos} de ${total} passos.` : vivo && (m.feitos || agora > m.acorda) ? `No ritmo de agora, você termina às ${m.previsto}.` : duracao) : dia > hoje ? folgaTexto(m, m.limite, tolera) : pronto ? 'Tudo pronto.' : vivo && aberta && (m.feitos || agora > m.acorda)
     ? (atraso > 0 && atraso <= tolera ? `No ritmo de agora, você fica pronto às ${m.previsto}, dentro da sua tolerância.` : atraso > 0 ? `<span class="erro">No ritmo de agora, você fica pronto às ${m.previsto}, ${minutosTexto(atraso)} depois da saída.</span>` : `No ritmo de agora, você fica pronto às ${m.previsto}. A saída é às ${m.limite}.`) : aberta ? folgaTexto(m, m.limite, tolera) : `${m.feitos} de ${total} passos.`;
-  const passo = (p) => { const ok = p.marca && p.marca !== '-', nao = p.marca === '-';
-    return `<div class="passo-dia${p.marca ? ' feita' : ''}">${dia > hoje ? '' : marca('passo', p.id, !!ok, 'Concluir ' + p.nome)}<p><b>${esc(p.nome)}</b><small>${nao ? 'Não precisou' : faixaDoPasso(p, dia) ? faixaDoPasso(p, dia) : m.livre?.id === p.id ? `${minutosTexto(m.livre.min)}, até as ${m.livre.ate}` : `${minutosTexto(p.min)}${p.sePrecisar ? ', se precisar' : ''}`}</small></p>${p.sePrecisar && dia <= hoje && !ok ? `<button type="button" class="trocar" data-a="pularPasso" data-id="${esc(p.id)}">${nao ? 'Desfazer' : 'Não precisa'}</button>` : ''}${horaDoPasso(p, m.qual)}</div>`; };
-  const corpo = `${m.passos.map(passo).join('')}<div class="par">${dia <= hoje && !pronto ? '<button type="button" class="botao leve" data-a="manhaPronta">Fiz tudo</button>' : ''}<button type="button" class="botao leve" data-a="${m.qual}">Ajustar passos</button></div>`;
-  const titulo = `<b>Manhã, ${m.acorda} às ${m.fim}</b>`;
-  return `<div class="carta tipo-dia"><div class="caixa manha">${aberta && !pronto ? `<p>${titulo}${frase}</p>${corpo}` : `<details data-d="manha"${abertas.has('manha') ? ' open' : ''}><summary><p>${titulo}${frase}</p></summary>${corpo}</details>`}</div></div>`;
+  return { frase: aberta ? `<b>${m.acorda} às ${m.fim}</b>${frase}` : '', botoes: [dia <= hoje && !pronto ? '<button type="button" class="botao leve" data-a="manhaPronta">Fiz tudo</button>' : '', `<button type="button" class="botao leve" data-a="${m.qual}">Ajustar passos</button>`] };
 }
 /** A conta da noite em uma frase. */
 const folgaNoite = (folga, dorme) => (folga > 0 ? `Sobram ${minutosTexto(folga)} até apagar a luz, às ${dorme}.` : folga < 0 ? `<span class="erro">Passa ${minutosTexto(-folga)} da hora de apagar a luz, às ${dorme}.</span>` : `Termina bem na hora de apagar a luz, às ${dorme}.`);
-/** Os passos de depois do trabalho, contados de quando a pessoa chega. */
-function cartaoNoite() {
+/** Como está a noite, contada de quando a pessoa chega. */
+function resumoNoite() {
   const agora = horaAgora(), vivo = dia === hoje, n = Regras.noiteDoDia(estado, dia, vivo ? agora : '');
-  if (!n) return '';
-  if (n.fora) return '<div class="carta tipo-dia"><div class="caixa"><p><b>Noite fora de casa</b>Você disse que vai dormir fora, então os passos da noite não contam.</p></div></div>';
+  if (!n) return null;
+  if (n.fora) return { frase: '<b>Noite fora de casa</b>Você disse que vai dormir fora, então os passos da noite não contam.', botoes: [] };
   const total = n.passos.length, pronto = n.feitos === total, aberta = vivo && agora >= n.sai, andando = aberta && (n.chegou || n.feitos || agora > n.chega);
   const frase = pronto ? 'Tudo pronto. Bom descanso.' : dia < hoje ? `${n.feitos} de ${total} passos.` : n.livre ? `${andando ? 'No ritmo de agora, você' : 'Você'} tem ${minutosTexto(n.livre.min)} para "${esc(n.livre.nome)}", até as ${n.livre.ate}.` : andando ? `No ritmo de agora, você termina às ${n.previsto}. ${folgaNoite(n.sobra, n.dorme)}` : folgaNoite(n.folga, n.dorme);
   const contados = !pronto && dia >= hoje && n.comps.length ? ` Já contei ${n.comps.map((c) => `${esc(c.t)}, às ${c.h}`).join(' e ')}.` : '';
-  const passo = (p) => { const ok = p.marca && p.marca !== '-', nao = p.marca === '-';
-    return `<div class="passo-dia${p.marca ? ' feita' : ''}">${dia > hoje ? '' : marca('passoNoite', p.id, !!ok, (p.ligado === 'registro' ? 'Abrir ' : 'Concluir ') + p.nome)}<p><b>${esc(p.nome)}</b><small>${nao ? 'Não precisou' : faixaDoPasso(p, dia) ? faixaDoPasso(p, dia) : n.livre?.id === p.id && dia >= hoje ? `${minutosTexto(n.livre.min)}, até as ${n.livre.ate}` : `${minutosTexto(p.min)}${p.sePrecisar ? ', se precisar' : ''}`}</small></p>${p.sePrecisar && !p.ligado && dia <= hoje && !ok ? `<button type="button" class="trocar" data-a="pularPasso" data-id="${esc(p.id)}">${nao ? 'Desfazer' : 'Não precisa'}</button>` : ''}${horaDoPasso(p, n.qual)}</div>`; };
   const chegada = aberta && !pronto && !n.chegou && !n.fixa ? '<button type="button" class="botao largo" data-a="chegar">Cheguei em casa</button>' : '';
-  const corpo = `${chegada}${n.passos.map(passo).join('')}${vivo && n.chegou ? '<button type="button" class="trocar" data-a="chegar">Desmarcar chegada</button>' : ''}<div class="par">${dia <= hoje && n.passos.some((p) => !p.marca && p.ligado !== 'registro') && (dia < hoje || aberta) ? '<button type="button" class="botao leve" data-a="noitePronta">Fiz tudo</button>' : ''}<button type="button" class="botao leve" data-a="${n.qual}">Ajustar passos</button></div>`;
-  const titulo = `<b>${n.fixa ? `Noite, a partir das ${n.chega}` : n.chegou ? `Noite, chegada às ${n.chegou}` : `Noite, chegando às ${n.chega}`}</b>`;
-  return `<div class="carta tipo-dia"><div class="caixa manha">${aberta && !pronto ? `<p>${titulo}${frase}${contados}</p>${corpo}` : `<details data-d="noite"${abertas.has('noite') ? ' open' : ''}><summary><p>${titulo}${frase}${contados}</p></summary>${corpo}</details>`}</div></div>`;
+  const titulo = `<b>${n.fixa ? `A partir das ${n.chega}` : n.chegou ? `Você chegou às ${n.chegou}` : `Chegando às ${n.chega}`}</b>`;
+  return { frase: dia < hoje ? '' : `${titulo}${frase}${contados}`, chegada, botoes: [dia <= hoje && n.passos.some((p) => !p.marca && p.ligado !== 'registro') && (dia < hoje || aberta) ? '<button type="button" class="botao leve" data-a="noitePronta">Fiz tudo</button>' : '', vivo && n.chegou ? '<button type="button" class="botao leve" data-a="chegar">Desmarcar chegada</button>' : '', `<button type="button" class="botao leve" data-a="${n.qual}">Ajustar passos</button>`] };
 }
 /** O resultado dos passos que estão na folha, recalculado a cada mudança. */
 function contaDaFolha(f = rascunho) {
@@ -623,9 +649,9 @@ function refeicoesDaSemana(fim) {
 }
 /** Uma sugestão por dia na tela Hoje. As outras esperam em Nível, Semana. */
 function sugestaoDeHoje() {
-  if (dia !== hoje || Object.values(estado.ajustes.dispensadas || {}).includes(hoje)) return '';
+  if (dia !== hoje || Object.values(estado.ajustes.dispensadas || {}).includes(hoje)) return null;
   const s = Regras.sugestoes(estado, hoje).find((x) => x.tipo !== 'avancar' && (x.tipo !== 'encaixe' || !Regras.trabalha(estado, hoje)));
-  return s ? `<div class="carta proposta">${cartaoSugestao(s)}</div>` : '';
+  return s || null;
 }
 function telaRelatorio() {
   const fim = Regras.somar(hoje, -1 - 7 * semanaRel), r = Regras.relatorio(estado, fim), t = r.total ? r.feitos / r.total : 0, a = r.antes.total ? r.antes.feitos / r.antes.total : null;
@@ -654,18 +680,27 @@ function telaRelatorio() {
 }
 
 function telaNivel() {
-  const j = Regras.jogo(estado, hoje), X = Regras.XP, P = Regras.PERDA, maior = Math.max(1, ...Object.values(j.areas));
-  const ultimos = j.dias.slice(-7).reverse();
+  const j = Regras.jogo(estado, hoje), X = Regras.XP, P = Regras.PERDA, partes = [...Object.entries(AREAS).map(([k, n]) => [n, j.areas[k]]), ['Dias completos', j.completos]], maior = Math.max(1, ...partes.map(([, v]) => v));
+  const conta = (n, v, cor) => `<li><span>${esc(n)}</span><b${cor ? ' class="perda"' : ''}>${cor ? '−' : '+'}${v}</b></li>`;
+  const diaDe = (d) => {
+    const q = maiuscula(quando(d.data)), faltou = d.data < hoje ? Regras.perdasDoDia(estado, d.data) : [], soma = faltou.reduce((s, x) => s + x.v, 0);
+    const aviso = d.perda < soma ? (d.poupado ? `Seu nível está protegido, então o dia tirou ${d.perda || 'zero'} em vez de ${Math.min(soma, P.teto)}.` : `Um dia tira no máximo ${P.teto}.`) : '';
+    const resumo = `<b>${q}</b>${d.perda ? `<span class="perda">−${d.perda}</span>` : ''}<span class="hora">+${d.ganho}</span>`;
+    return d.ganhos.length || faltou.length ? `<details class="dia-xp" data-d="xp-${d.data}"${abertas.has('xp-' + d.data) ? ' open' : ''}><summary>${resumo}</summary><ul>${d.ganhos.map((x) => conta(x.nome, x.v)).join('')}${faltou.map((x) => conta(x.nome, x.v, true)).join('')}</ul>${aviso ? `<p class="legenda">${aviso}</p>` : ''}</details>` : `<div class="linha extrato">${resumo}</div>`;
+  };
   return `<section class="simples">${topo(hoje)}<h1>Nível ${j.nivel}</h1>${alternar()}
     ${quadroPersonagem(j)}
-    <div class="painel nivel"><h2>${j.titulo}<strong>${j.xp} XP</strong></h2>${barra(j)}<p>Faltam ${j.custo - j.noNivel} XP para o nível ${j.nivel + 1}.</p>
+    <div class="painel nivel"><h2>${j.titulo}<strong>${j.noNivel} de ${j.custo} XP</strong></h2>${barra(j)}<p>Faltam ${j.custo - j.noNivel} XP para o nível ${j.nivel + 1}.</p>
       <div class="dupla"><p><strong>${j.seguidos}</strong>${j.seguidos === 1 ? 'dia seguido' : 'dias seguidos'} desenhando</p><p><strong>${j.recorde}</strong>${j.recorde === 1 ? 'dia' : 'dias'}, o seu recorde</p></div></div>
-    <h2>Evolução</h2><div class="carta caixa">${Object.entries(AREAS).map(([k, t]) => `<div class="area"><b>${t}</b><span>${j.areas[k]} XP</span><i class="barra" style="--p:${(j.areas[k] / maior) * 100}%"></i></div>`).join('')}</div>
-    <h2>Últimos dias</h2>${carta(ultimos.map((d) => { const q = quando(d.data); return `<div class="linha extrato"><b>${q[0].toUpperCase() + q.slice(1)}</b>${d.perda ? `<span class="perda">−${d.perda}</span>` : ''}<span class="hora">+${d.ganho}</span></div>`; }))}
-    <h2>Regras</h2><div class="carta caixa regras">
-      <p><b>Você ganha</b>Desenhar: ${X.desenho} XP, e mais ${X.passo} por dia seguido, até ${Regras.xpDesenho(99)}. Meta: ${X.meta}. Tarefa: ${X.tarefa}, ou ${X.tarde} se atrasar. Rotina: ${X.rotina}, e mais ${X.bonus} nos dias de bônus. Dia completo: mais ${X.completo}.</p>
+    ${pontosDeAtencao()}
+    <h2>Últimos dias</h2><p class="nota">Toque em um dia para ver a conta.</p>${carta(j.dias.slice(-7).reverse().map(diaDe))}
+    <h2>De onde vem seu XP</h2><div class="carta"><div class="caixa">${partes.map(([n, v]) => `<div class="area"><b>${n}</b><span>${v} XP</span><i class="barra" style="--p:${(v / maior) * 100}%"></i></div>`).join('')}</div>
+      <div class="caixa soma"><p><span>Você ganhou</span><b>+${j.ganhou}</b></p><p><span>Perdeu</span><b>−${j.perdeu}</b></p><p><span>Total até hoje</span><b>${j.xp} XP</b></p></div></div>
+    <details class="feitas regras-xp" data-d="regras"${abertas.has('regras') ? ' open' : ''}><summary>Como o XP funciona</summary><div class="carta"><div class="caixa regras">
+      <p><b>Você ganha</b>Desenhar: ${X.desenho} XP, e mais ${X.passo} por dia seguido, até ${Regras.xpDesenho(99)}. Meta: ${X.meta}. Tarefa: ${X.tarefa}, ou ${X.tarde} se atrasar. Rotina: ${X.rotina}, e mais ${X.bonus} nos dias de bônus. Passo da manhã ou da noite: ${X.manha}. Todas as rotinas, tarefas e metas do dia: mais ${X.completo}.</p>
+      <p><b>Pela metade também conta</b>Água e leitura valem pela parte que você fez. Beber 3 de 5 garrafas rende ${Math.round(X.rotina * 0.6)} XP e tira só ${Math.round(P.item * 0.4)}.</p>
       <p><b>Você perde</b>Dia sem desenhar: ${P.desenho} XP, e a sequência volta a zero. Rotina, tarefa ou meta que ficou para trás: ${P.item} cada.</p>
-      <p><b>O limite</b>Um dia ruim tira no máximo ${P.teto} XP. Nível conquistado nunca se perde, e o recorde fica guardado.</p></div></section>`;
+      <p><b>O limite</b>Um dia ruim tira no máximo ${P.teto} XP. Nível conquistado nunca se perde, e o recorde fica guardado.</p></div></div></details></section>`;
 }
 
 function miniPersonagem(j) {
@@ -674,7 +709,17 @@ function miniPersonagem(j) {
   return `<button type="button" class="palco mini" data-a="aba" data-id="nivel" aria-label="Seu personagem${titulo && ' está ' + titulo}. Ver nível">${imagens}</button>`;
 }
 
-const linhaDentes = (per, x) => `<div class="linha${x.marca ? ' feita' : ''}">${marca('dentes', per, !!x.marca, 'Concluir Escovar os dentes')}<div class="abrir"><b>Escovar os dentes</b><small>${per === 'manha' ? 'De manhã' : 'À noite'}</small></div>${x.marca ? `<button type="button" class="hora" data-a="horaDentes" data-id="${per}" aria-label="Corrigir a hora de Escovar os dentes"><i>${eHora(x.marca) ? x.marca : 'Hora'}</i></button>` : ''}</div>`;
+const linhaDentes = ({ momento: per, marca: m, ok }) => `<div class="linha${ok ? ' feita' : ''}">${peca({ tema: 'dentes' })}<div class="abrir"><b>Escovar os dentes</b><small>${per === 'manha' ? 'De manhã' : 'À noite'}</small></div>${ok ? `<button type="button" class="hora" data-a="horaDentes" data-id="${per}" aria-label="Corrigir a hora de Escovar os dentes"><i>${eHora(m) ? m : 'Hora'}</i></button>` : ''}${marca('dentes', per, ok, 'Concluir Escovar os dentes')}</div>`;
+/** Um passo da manhã ou da noite. Se ele é a mesma coisa que uma rotina, a linha é dela: um check vale pelos dois. */
+function linhaPasso(x) {
+  const { passo: p, itens, ok, nao } = x, i = itens.length === 1 ? itens[0] : null, nome = i ? i.nome : p.nome, opc = itens.length && itens.every((y) => Regras.opcionalEm(estado, y, dia));
+  if (p.ligado === 'registro') return linhaRegistro({ momento: 'noite', ok });
+  const tempo = x.livre?.id === p.id && !ok ? `${minutosTexto(x.livre.min)}, até as ${x.livre.ate}` : minutosTexto(p.min), extra = opc && itens.some((y) => Regras.temBonus(y, dia)) ? `Bônus de ${Regras.XP.bonus} XP` : opc ? 'Opcional' : '';
+  const sub = nao ? 'Não precisou' : x.perdida ? `<span class="tarde">${i && Regras.ehRefeicao(i) ? 'Refeição não feita' : 'Não feita'}</span>` : faixaDoPasso(p, dia) || (i?.menor && !ok ? `Por enquanto: ${esc(i.menor.texto)}` : [itens.length > 1 && itens.map((y) => esc(y.nome)).join(' e '), extra, tempo, p.sePrecisar && !ok && 'se precisar'].filter(Boolean).join(', '));
+  const hora = p.sePrecisar && !ok && dia <= hoje ? `<button type="button" class="hora" data-a="pularPasso" data-id="${esc(p.id)}"><i>${nao ? 'Desfazer' : 'Não precisa'}</i></button>` : i && (x.de !== null || (ok && (!passoFeito(p) || x.hora !== p.marca && Regras.marcadaAs(estado, i, dia)))) ? horaDaLinha(i, dia, true) : horaDoPasso(p, x.qual, ok ? x.hora : '');
+  return `<div class="linha${ok || nao ? ' feita' : ''}">${peca(i || { nome: p.nome })}<button type="button" class="abrir" ${i ? `data-a="editar" data-id="${esc(i.id)}"` : `data-a="ajustarPasso" data-id="${esc(p.id)}" data-lista="${x.qual}"`}><b>${esc(nome)}</b><small>${sub}</small></button>${hora}${dia > hoje || nao ? '' : marca('linha', p.id, ok, 'Concluir ' + nome, dia)}</div>`;
+}
+const linhaDoDia = (x) => ({ passo: linhaPasso, dentes: linhaDentes, registro: linhaRegistro, compromisso: linhaCompromisso }[x.tipo] || (() => linha(x.itens[0], dia, { ajusta: true, perdida: x.perdida })))(x);
 
 const PERIODOS = [['Manhã', 'da manhã', 'a manhã'], ['Tarde', 'da tarde', 'a tarde'], ['Noite', 'da noite', 'a noite']];
 /** O período escolhido nas abas. Sem escolha, vale o de agora. */
@@ -682,38 +727,24 @@ let periodo = null;
 function telaHoje() {
   const n = Regras.num(dia), inicio = Regras.texto(n - Regras.diaSemana(dia));
   const semana = [0, 1, 2, 3, 4, 5, 6].map((k) => {
-    const d = Regras.somar(inicio, k), p = Regras.progresso(estado, d);
+    const d = Regras.somar(inicio, k), p = Regras.placar(estado, d, hoje, horaAgora());
     return `<button type="button" data-a="dia" data-id="${d}" aria-pressed="${d === dia}" aria-label="${DIAS[k]}, ${dataCurta(d)}: ${p.feitos} de ${p.total} feitos">
-      <span>${d === hoje ? 'Hoje' : LETRAS[k]}</span><strong>${+d.slice(8)}</strong><i style="--p:${p.total ? (p.feitos / p.total) * 100 : 0}%"></i></button>`;
+      <span>${d === hoje ? 'Hoje' : LETRAS[k]}</span><strong>${+d.slice(8)}</strong><i style="--p:${p.total ? (p.parte / p.total) * 100 : 0}%"></i></button>`;
   }).join('');
   const nome = DIAS[Regras.diaSemana(dia)], j = Regras.jogo(estado, hoje), ontemXp = j.dias.at(-2);
   const metas = Regras.metasDoDia(estado, dia), ontem = Regras.somar(dia, -1);
   const sobra = dia === hoje && metas.length < 3 ? Regras.metasDoDia(estado, ontem).find((m) => !m.feita && !m.levada) : null;
-  const itens = Regras.doDia(estado, dia).sort(porHora);
-  const rotina = itens.filter((i) => i.categoria === 'rotina' && i.id !== Regras.DESENHO), tarefas = itens.filter((i) => i.categoria === 'tarefa' && !(i.avulso && dia === hoje));
-  const lembretes = dia === hoje ? lembretesAbertos() : [];
-  // O que não tem hora entra no período previsto, quando há previsão.
-  const prevista = new Map(dia < hoje ? [] : rotina.filter((i) => !i.hora && !Regras.feito(estado, i, dia)).map((i) => [i.id, Regras.horaPrevista(estado, i, dia)]).filter(([, h]) => h)), horaOu = (i) => i.hora || prevista.get(i.id) || ['00:00', '12:00', '18:00'][Regras.periodoPeloNome(i.nome)] || '';
-  rotina.sort((a, b) => (horaOu(a) || '99').localeCompare(horaOu(b) || '99') || (a.depois?.de === b.id) - (b.depois?.de === a.id) || porHora(a, b));
-  const ok = (i) => Regras.feito(estado, i, dia), faltam = tarefas.filter((i) => !ok(i));
-  const atrasos = dia === hoje ? estado.itens.map((i) => [i, Regras.atrasada(estado, i, hoje)]).filter(([i, d]) => d && !tarefas.includes(i)).sort((a, b) => a[1].localeCompare(b[1])) : [];
-  // Enquanto a manhã ou a noite acontece, o passo da lista já pede a rotina que ele cita.
-  const viva = vivas(), noTrabalho = Regras.trabalha(estado, dia), abertosNaLista = [viva.manha && Regras.manhaDoDia(estado, dia), null, viva.noite && Regras.noiteDoDia(estado, dia)].map((x) => x || { passos: [] }).map((x) => x.passos.filter((p) => !p.marca).map((p) => p.nome));
-  const naLista = (i, p) => i.periodo === undefined && p !== 1 && !Regras.coposDe(i) && !Regras.paginasDe(i) && (abertosNaLista[p] || []).some((n) => Regras.citaRotina(n, i.nome));
-  // O check dos dentes que nenhuma lista do dia pede.
-  const dentes = Object.entries(Regras.dentesDoDia(estado, dia) || {}).filter(([, x]) => x?.extra), limpos = dentes.filter(([, x]) => x.marca);
-  const contam = rotina.filter((i) => !Regras.naoConta(estado, i, dia)), total = contam.length + dentes.length, prontos = contam.filter(ok).length + limpos.length;
-  // Cada rotina fica em um período. O que não foi feito passa para o seguinte; refeição fica e conta como não feita.
-  const agora = dia === hoje ? Regras.periodoDaHora(horaAgora()) : dia < hoje ? 2 : 0, sel = periodo ?? agora, onde = new Map(rotina.map((i) => [i.id, Regras.noPeriodo(estado, i, dia, hoje, horaAgora())]));
-  const dentesEm = ([p, x]) => (p === 'noite' ? 2 : x.marca ? (eHora(x.marca) ? Regras.periodoDaHora(x.marca) : 0) : Math.min(1, agora));
+  const h = horaAgora(), l = Regras.linhasDoDia(estado, dia, hoje, h), total = Regras.placar(estado, dia, hoje, h), aqui = new Set(l.flatMap((x) => x.itens.map((i) => i.id)));
+  const atrasos = dia === hoje ? estado.itens.map((i) => [i, Regras.atrasada(estado, i, hoje)]).filter(([i, d]) => d && !aqui.has(i.id)).sort((x, y) => x[1].localeCompare(y[1])) : [];
+  const lembretes = dia === hoje ? lembretesAbertos().filter((i) => !aqui.has(i.id)) : [];
+  // Cada coisa aparece uma vez, no seu período. O que não foi feito passa para o seguinte; refeição fica e conta como não feita.
+  const agora = dia === hoje ? Regras.periodoDaHora(h) : dia < hoje ? 2 : 0, sel = periodo ?? agora;
   const abas = [0, 1, 2].map((p) => {
-    const aqui = rotina.filter((i) => onde.get(i.id).em === p), abertas = aqui.filter((i) => !ok(i) && !naLista(i, p)), dele = (i) => onde.get(i.id).de, meus = dentes.filter((x) => dentesEm(x) === p);
-    const grupos = [['', abertas.filter((i) => dele(i) === null), meus.filter(([q]) => p === 2 || q !== 'manha' || p === 0)],
-      ...[0, 1].map((q) => ['Ficou ' + PERIODOS[q][1], abertas.filter((i) => dele(i) === q), q === 0 && p === 1 ? meus.filter(([x]) => x === 'manha') : []])].filter(([, a, b]) => a.length + b.length);
-    const saiu = rotina.some((i) => dele(i) === p), n = abertas.filter((i) => !Regras.opcionalEm(estado, i, dia) && !onde.get(i.id).perdida).length + meus.filter(([, x]) => !x.marca).length + abertosNaLista[p].length;
-    return { grupos, feitas: aqui.filter(ok), saiu, n, perdidas: abertas.filter((i) => onde.get(i.id).perdida).length, juntas: aqui.filter((i) => !ok(i) && naLista(i, p)) };
-  }), atual = abas[sel];
-  const cartao = sel === 0 ? cartaoManha() : sel === 2 ? cartaoNoite() : '', cartaoVivo = sel === 0 ? viva.manha : sel === 2 && viva.noite;
+    const dele = l.filter((x) => x.em === p), abertas = dele.filter((x) => !x.ok && !x.nao && !x.passou);
+    return { grupos: [['', abertas.filter((x) => x.de === null)], ...[0, 1].map((q) => ['Ficou ' + PERIODOS[q][1], abertas.filter((x) => x.de === q)])].filter(([, y]) => y.length),
+      feitas: dele.filter((x) => x.ok || x.nao), passou: dele.filter((x) => x.passou), saiu: l.some((x) => x.de === p), nada: !abertas.some((x) => !['registro', 'compromisso'].includes(x.tipo)),
+      n: abertas.filter((x) => x.conta && !x.perdida).length + (p === agora ? atrasos.length : 0), perdidas: abertas.filter((x) => x.perdida).length };
+  }), atual = abas[sel], resumo = sel === 0 ? resumoManha() : sel === 2 ? resumoNoite() : null, sug = sugestaoDeHoje();
   seguindo = dia === hoje ? momentoDaTela() : '';
 
   return `<section class="dia">
@@ -726,32 +757,26 @@ function telaHoje() {
     ${missaoDesenho()}
     </div></section>
   <section class="lista">
-    <div class="bloco"><h2>Rotina${total ? `<span>${prontos} de ${total}</span>` : ''}</h2>
-    ${total ? `<div class="segmento periodos" role="group" aria-label="Período do dia">${abas.map((x, p) => `<button type="button" data-a="periodo" data-id="${p}" aria-pressed="${p === sel}" aria-label="${PERIODOS[p][0]}: ${x.n ? `${x.n} por fazer` : 'nada por fazer'}${x.perdidas ? `, ${x.perdidas} não ${x.perdidas === 1 ? 'feita' : 'feitas'}` : ''}">${PERIODOS[p][0]}${x.n ? `<i>${x.n}</i>` : ''}</button>`).join('')}</div>` : ''}
-    ${atual.grupos.some(([, l]) => l.some((i) => prevista.has(i.id))) ? '<p class="legenda">O ~ é a previsão do app. Ela se acerta a cada check.</p>' : ''}
-    ${cartaoVivo ? cartao : ''}
-    ${atual.grupos.map(([t, l, d]) => (t ? `<p class="periodo">${t}</p>` : '') + carta([...l.map((i) => linha(i, dia, { ajusta: true, perdida: onde.get(i.id).perdida })), ...d.map(([p, x]) => linhaDentes(p, x))])).join('')}
-    ${total && !atual.grupos.length && !cartaoVivo ? `<div class="carta"><p class="vazio">${atual.saiu ? `O que ficou ${PERIODOS[sel][1]} passou para ${PERIODOS[Math.max(sel + 1, agora)][2]}.` : atual.feitas.length ? `Tudo feito. ${PERIODOS[sel][0]} completa.` : `Nada marcado para ${PERIODOS[sel][2]}.`}</p></div>` : ''}
-    ${feitas('juntas', atual.juntas, dia, atual.juntas.length === 1 ? 'já está na lista acima' : 'já estão na lista acima')}${feitas('rotina', atual.feitas, dia)}
-    ${total ? `<button type="button" class="mais-um" data-a="novo" data-id="rotina">${svg('mais')}Adicionar ${['na manhã', 'na tarde', 'na noite'][sel]}</button>` : ''}
-    ${total ? '' : `<div class="carta"><p class="vazio">Nada na rotina deste dia.<button type="button" data-a="novo" data-id="rotina">Adicionar à rotina</button></p></div>`}
-    ${sugestaoDeHoje()}
-    <div class="depois-da-lista">${cartaoVivo ? '' : total ? cartao : cartaoManha() + cartaoNoite()}</div></div>
-    ${noTrabalho ? `<div class="bloco contorno">${cartaoDia()}</div>` : ''}
-    ${compromissosDoDia()}
+    <div class="bloco"><h2>${dia === hoje ? 'Seu dia' : 'O dia'}<span>${total.feitos} de ${total.total}</span></h2>
+    <div class="segmento periodos" role="group" aria-label="Período do dia">${abas.map((x, p) => `<button type="button" data-a="periodo" data-id="${p}" aria-pressed="${p === sel}" aria-label="${PERIODOS[p][0]}: ${x.n ? `${x.n} por fazer` : 'nada por fazer'}${x.perdidas ? `, ${x.perdidas} não ${x.perdidas === 1 ? 'feita' : 'feitas'}` : ''}">${svg(['sol', 'tarde', 'sono'][p])}${PERIODOS[p][0]}${x.n ? `<i>${x.n}</i>` : ''}</button>`).join('')}</div>
+    ${resumo?.frase ? `<p class="resumo">${resumo.frase}</p>` : ''}${resumo?.chegada || ''}
+    ${sel === agora && atrasos.length ? `<p class="periodo urgencia">Atrasadas</p>${carta(atrasos.map(([i, d]) => linha(i, d, { atraso: d })))}` : ''}
+    ${sel === agora && atrasos.length && atual.grupos[0]?.[0] === '' ? `<p class="periodo">${dia === hoje ? 'Para agora' : ''}</p>` : ''}
+    ${atual.grupos.map(([t, y]) => (t ? `<p class="periodo">${t}</p>` : '') + carta(y.map(linhaDoDia))).join('')}
+    ${atual.nada && !(sel === agora && atrasos.length) ? `<div class="carta"><p class="vazio">${atual.saiu ? `O que ficou ${PERIODOS[sel][1]} passou para ${PERIODOS[Math.max(sel + 1, agora)][2]}.` : atual.feitas.length ? `Tudo feito. ${PERIODOS[sel][0]} completa.` : `Nada marcado para ${PERIODOS[sel][2]}.`}</p></div>` : ''}
+    ${feitas('lista', atual.feitas.map(linhaDoDia))}${feitas('passou', atual.passou.map(linhaDoDia), atual.passou.length === 1 ? 'passo não marcado' : 'passos não marcados')}
+    <div class="par acoes-dia"><button type="button" class="mais-um" data-a="novo" data-id="rotina">${svg('mais')}Adicionar ${['na manhã', 'na tarde', 'na noite'][sel]}</button>${resumo?.botoes.join('') || ''}</div></div>
     <div class="bloco limonada"><div class="metas"><h2>Metas do dia${metas.length ? `<strong aria-label="${metas.filter((m) => m.feita).length} de ${metas.length}">${metas.filter((m) => m.feita).length}/${metas.length}</strong>` : ''}</h2>
       ${metas.map((m) => `<div class="meta${m.feita ? ' feita' : ''}">${marca('meta', m.id, !!m.feita, 'Concluir ' + m.texto)}<button type="button" class="texto" data-a="editar-meta" data-id="${esc(m.id)}">${esc(m.texto)}</button></div>`).join('')}
       ${metas.length < 3 ? `<form class="meta" data-f="meta"><input id="meta-nova" name="texto" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="Nova meta" placeholder="${metas.length ? 'Mais uma meta' : 'O que precisa sair hoje?'}"><button class="ok">Adicionar</button></form>` : ''}
       ${sobra ? `<button type="button" class="trazer" data-a="trazer" data-id="${esc(sobra.id)}">Ficou de ontem: <b>${esc(sobra.texto)}</b>. Trazer para hoje</button>` : ''}
     </div></div>
-    ${atrasos.length ? `<div class="bloco urgente"><h2>Atrasadas<strong aria-label="${atrasos.length} ${atrasos.length === 1 ? 'atrasada' : 'atrasadas'}">${atrasos.length}</strong></h2>${carta(atrasos.map(([i, d]) => linha(i, d, { atraso: d })))}</div>` : ''}
-    ${dia === hoje ? `<div class="bloco contorno"><h2>Lembretes${lembretes.length ? `<span>${lembretes.length}</span>` : ''}</h2>
-      <div class="carta">${lembretes.slice(0, 6).map(linhaLembrete).join('')}<form class="rapido" data-f="lembrete"><input id="lembrete-novo" name="texto" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Novo lembrete" placeholder="Ex.: Comprar desodorante"><button class="ok">Adicionar</button></form></div>
-      ${lembretes.length > 6 ? `<button type="button" class="mais-um" data-a="aba" data-id="tarefas">Ver os ${lembretes.length} lembretes</button>` : ''}</div>` : ''}
-    <div class="bloco inverso"><h2>Tarefas${tarefas.length ? conta(tarefas, dia) : ''}</h2>
-    ${faltam.length ? carta(faltam.map((i) => linha(i, dia, { ajusta: true }))) : ''}${feitas('tarefas', tarefas.filter(ok), dia)}
-    ${tarefas.length ? '' : `<div class="carta"><p class="vazio">Nenhuma tarefa para este dia.<button type="button" data-a="novo" data-id="tarefa">Adicionar tarefa</button></p></div>`}</div>
-    <div class="bloco">${meusRegistros()}${noTrabalho ? '' : cartaoDia()}${fecharDia()}</div>
+    <div class="bloco gavetas">
+      ${gavetaDia()}
+      ${dia === hoje ? gaveta('lembretes', 'lembrete', 'Lembretes', lembretes.length ? `${lembretes.length} ${lembretes.length === 1 ? 'guardado' : 'guardados'}` : 'Nenhum guardado', `<div class="carta">${lembretes.slice(0, 6).map(linhaLembrete).join('')}<form class="rapido" data-f="lembrete"><input id="lembrete-novo" name="texto" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Novo lembrete" placeholder="Ex.: Comprar desodorante"><button class="ok">Adicionar</button></form></div>${lembretes.length > 6 ? `<button type="button" class="mais-um" data-a="aba" data-id="tarefas">Ver os ${lembretes.length} lembretes</button>` : ''}`) : ''}
+      ${sug ? gaveta('sugestao', 'ideia', 'Uma ideia para testar', esc(sug.item.nome), cartaoSugestao(sug)) : ''}
+      ${dia > hoje ? '' : gaveta('fechar', 'registro', 'Fechar o dia', 'O que atrapalhou e pensamentos', fecharDia(), dia === hoje && agora === 2 && !!Regras.precisaDeApoio(estado, hoje))}
+    </div>
   </section>`;
 }
 
@@ -766,12 +791,29 @@ function horasDaRotina(i) {
   return !trab || trab === folga ? (folga ? ', ' + folga : '') : folga ? `, ${folga} (trabalho: ${trab})` : `. No trabalho, ${trab}`;
 }
 const pausada = (i) => (i.pausas || []).find((p) => p.ate >= hoje);
+/** O período em que a rotina costuma acontecer: 0 manhã, 1 tarde, 2 noite, 3 ao longo do dia. */
+function periodoDaRotina(i) {
+  const h = (Regras.temTrabalho(estado) && i.horaTrab) || i.hora || '';
+  if (Regras.coposDe(i)) return 3;
+  if (!h && i.periodo !== undefined) return i.periodo;
+  const d = [1, 2, 3, 4, 5, 6, 7].map((k) => Regras.somar(hoje, k)).find((x) => Regras.ocorre(i, x) && !Regras.opcionalEm(estado, i, x)), prev = h || (d && Regras.horaPrevista(estado, i, d));
+  return Regras.periodoPeloNome(i.nome) ?? (prev ? Regras.periodoDaHora(prev) : 3);
+}
 function telaRotina() {
-  const lidas = (i) => { const n = [0, 1, 2, 3, 4, 5, 6].reduce((s, k) => s + Regras.paginasDoDia(estado, i, Regras.somar(hoje, -k)), 0); return n ? `. ${n} páginas em 7 dias` : ''; };
-  const l = estado.itens.filter((i) => i.categoria === 'rotina' && !(i.repete.tipo === 'nunca' && i.data < hoje)).sort(porHora);
-  const pontos = (i) => [6, 5, 4, 3, 2, 1, 0].map((k) => { const d = Regras.somar(hoje, -k); return `<i class="${Regras.feito(estado, i, d) ? 's' : Regras.ocorre(i, d) && !Regras.naoConta(estado, i, d) ? 'n' : ''}"></i>`; }).join('');
-  return `<section class="simples">${topo(hoje)}<h1>Rotina</h1><p>O que se repete nos seus dias. As marcas são os últimos 7 dias.</p>
-    ${l.length ? carta(l.map((i) => { const s = Regras.sequencia(estado, i, hoje); return `<div class="linha"><button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b><small>${pausada(i) ? `Pausada até ${dataCurta(pausada(i).ate)}` : repeticao(i) + horasDaRotina(i)}${i.menor ? `. Por enquanto: ${esc(i.menor.texto)}` : ''}${lidas(i)}</small><span class="pontos">${pontos(i)}</span></button><span class="seq"><strong>${s}</strong>${s === 1 ? 'seguida' : 'seguidas'}</span></div>`; }))
+  const l = estado.itens.filter((i) => i.categoria === 'rotina' && !(i.repete.tipo === 'nunca' && i.data < hoje)).sort(porHora), dias = [6, 5, 4, 3, 2, 1, 0].map((k) => Regras.somar(hoje, -k));
+  const semana = dias.map((d) => ({ d, ...Regras.placar(estado, d, hoje, horaAgora()) })), soma = semana.slice(0, 6).reduce((s, x) => [s[0] + x.parte, s[1] + x.total], [0, 0]);
+  const pontos = (i) => dias.map((d) => { const p = Regras.parteFeita(estado, i, d), cai = Regras.ocorre(i, d) && !Regras.naoConta(estado, i, d); return `<i class="${p === 1 ? 's' : p ? 'meio' : cai ? 'n' : ''}"${p && p < 1 ? ` style="--p:${pct(p)}"` : ''}><em>${LETRAS[Regras.diaSemana(d)]}</em></i>`; }).join('');
+  const cartao = (i) => {
+    const s = Regras.sequencia(estado, i, hoje), vale = dias.filter((d) => Regras.parteFeita(estado, i, d) || (Regras.ocorre(i, d) && !Regras.naoConta(estado, i, d))), fez = vale.filter((d) => Regras.feito(estado, i, d)).length, lidas = dias.reduce((n, d) => n + Regras.paginasDoDia(estado, i, d), 0);
+    const sub = pausada(i) ? `Pausada até ${dataCurta(pausada(i).ate)}` : repeticao(i) + horasDaRotina(i), mais = [i.menor && `Por enquanto: ${esc(i.menor.texto)}`, lidas && `${lidas} páginas em 7 dias`, s > 1 && `${s} seguidas`].filter(Boolean).join('. ');
+    return `<div class="linha rotina-linha">${peca(i)}<button type="button" class="abrir" data-a="editar" data-id="${esc(i.id)}"><b>${esc(i.nome)}</b><small>${sub}${mais ? `. ${mais}` : ''}</small><span class="pontos" aria-hidden="true">${pontos(i)}</span></button>${vale.length ? `<span class="seq" aria-label="${fez} de ${vale.length} nos últimos 7 dias"><strong>${fez}/${vale.length}</strong></span>` : ''}</div>`;
+  };
+  const listas = [['manhaTrab', 'Passos antes do trabalho', 0], ['manhaSab', 'Passos do sábado de manhã', 0], ['noiteTrab', 'Passos da noite, dias de trabalho', 2], ['noiteDom', 'Passos do domingo à noite', 2]].filter(([k]) => estado.ajustes[k]?.passos?.some((p) => p.ligado));
+  const passos = ([k, nome]) => { const p = estado.ajustes[k].passos.filter((x) => x.ligado); return `<div class="linha"><span class="peca" aria-hidden="true">${svg('tarefas')}</span><button type="button" class="abrir" data-a="${k}"><b>${nome}</b><small>${p.length} passos, ${minutosTexto(p.reduce((n, x) => n + x.min, 0))}</small></button><button type="button" class="hora" data-a="${k}" aria-label="Ajustar ${nome.toLowerCase()}"><i>Ajustar</i></button></div>`; };
+  const grupos = [...PERIODOS.map(([n], p) => [n, ['sol', 'tarde', 'sono'][p], p]), ['Ao longo do dia', 'relogio', 3]].map(([n, ic, p]) => [n, ic, l.filter((i) => periodoDaRotina(i) === p), listas.filter((x) => x[2] === p)]).filter(([, , a, b]) => a.length + b.length);
+  return `<section class="simples">${topo(hoje)}<h1>Rotina</h1>
+    ${l.length ? `<div class="painel resumo-semana"><p><strong>${soma[1] ? pct(soma[0] / soma[1]) : '0%'}</strong>feito nos 6 dias até ontem</p><div class="colunas" role="img" aria-label="${semana.map((x) => `${CURTOS[Regras.diaSemana(x.d)]} ${x.feitos} de ${x.total}`).join(', ')}">${semana.map((x) => `<span${x.d === hoje ? ' class="agora"' : ''}><i style="--p:${x.total ? pct(x.parte / x.total) : '0%'}"></i>${LETRAS[Regras.diaSemana(x.d)]}</span>`).join('')}</div></div>
+    ${grupos.map(([n, ic, a, b]) => `<h2 class="com-icone">${svg(ic)}${n}<span>${a.length}</span></h2>${carta([...a.map(cartao), ...b.map(passos)])}`).join('')}`
     : `<div class="carta"><p class="vazio">Sua rotina ainda está vazia. Comece pelo que você faz ao acordar.<button type="button" data-a="novo" data-id="rotina">Adicionar à rotina</button></p></div>`}</section>`;
 }
 
@@ -1142,7 +1184,7 @@ let relogioAviso = 0, desfazer = null;
 function avisar(t, volta, rotulo = 'Desfazer', extra = null) {
   desfazer = volta || null;
   $('#aviso').classList.toggle('com-extra', !!extra);
-  $('#aviso').innerHTML = `<span>${esc(t)}</span>${extra ? `<button type="button" data-a="${extra[0]}" data-id="${esc(extra[1])}">${extra[2]}</button>` : ''}${volta ? `<button type="button" data-a="desfazer">${rotulo}</button>` : '<span></span>'}`;
+  $('#aviso').innerHTML = `<span>${esc(t)}</span>${extra ? `<button type="button" data-a="${extra[0]}" data-id="${esc(extra[1])}"${extra[3] ? ` data-lista="${extra[3]}"` : ''}>${extra[2]}</button>` : ''}${volta ? `<button type="button" data-a="desfazer">${rotulo}</button>` : '<span></span>'}`;
   $('#aviso').classList.add('on');
   clearTimeout(relogioAviso); relogioAviso = setTimeout(() => $('#aviso').classList.remove('on'), extra ? 9000 : volta ? 6000 : 3500);
 }
@@ -1180,6 +1222,23 @@ function folhaFalar(f) {
     ${f.itens.map((x, k) => x.acao ? cartaoComando(x, k) : `<div class="entendido"><div class="nome"><input class="campo" name="v-nome-${k}" maxlength="120" required autocomplete="off" aria-label="Nome" value="${esc(x.nome)}"><button type="button" data-a="tirarFalado" data-id="${k}" aria-label="Tirar ${esc(x.nome)}">${svg('fechar')}</button></div>${campo(k, x)}${x.tipo === 'hoje' ? '<p class="legenda">Fica só nesse dia, na lista do período. Não vira rotina e não tira XP se não der.</p>' : ''}${x.repete.tipo !== 'nunca' && x.tipo !== 'meta' ? `<p class="legenda">${repeticao(x)}${x.tipo === 'rotina' && Regras.ehExercicio(x.nome) ? '. Obrigatória na segunda, quarta e sexta, na hora do treino da manhã. Opcional nos outros dias, com bônus na terça e na quinta' : ''}</p>` : ''}</div>`).join('')}
     <div class="rodape"><p class="erro" id="f-erro" role="alert"></p><div class="par"><button type="button" class="botao leve" data-a="falarDeNovo">Voltar</button><button class="botao">${f.troca !== undefined ? 'Salvar' : f.itens.some((x) => x.acao) ? 'Confirmar' : f.itens.length === 1 ? 'Criar' : 'Criar ' + f.itens.length}</button></div></div></form>`;
 }
+/** A rotina, ou a tarefa em aberto, que já é essa coisa com outro nome. */
+const jaExiste = (nome, menos = '') => estado.itens.filter((i) => i.id !== menos && Regras.mesmaCoisa(i.nome, nome) && (i.repete.tipo !== 'nunca' || (i.categoria === 'tarefa' && !Regras.feito(estado, i, i.data)))).sort((a, b) => (b.categoria === 'rotina') - (a.categoria === 'rotina'))[0];
+/** O pedido de criar algo que já está no app vira marcar ou mudar o que existe. Criar mesmo assim fica como opção. */
+function semRepetir(x) {
+  if (x.acao && !x.novo) return x;
+  const n = x.acao ? x.novo : x; if (n.tipo === 'meta') return x;
+  n.nome = Regras.nomePadrao(n.nome);
+  if (/ de novo$/.test(n.nome) || (x.acao && x.alvo && x.alvo !== 'novo')) return x;
+  const i = jaExiste(n.nome); if (!i) return x;
+  const base = { dito: n.nome, alvo: i.id, opcoes: [i.id], novo: n }, f = n.feito, rot = i.categoria === 'rotina';
+  if (f) return { ...base, acao: 'feito', data: f.data, hora: f.hora || '', ini: f.ini || '' };
+  if (n.hora && (n.tipo === 'rotina' || (n.tipo === 'hoje' && n.data === hoje && !Regras.feito(estado, i, hoje) && Regras.ocorre(i, hoje))) && rot) return { ...base, acao: 'mudar', hora: n.hora, data: '', vale: n.tipo === 'hoje' ? 'hoje' : n.soTrab ? 'trab' : 'todo' };
+  if (n.tipo === 'rotina' && rot && n.periodo !== undefined && n.periodo !== periodoDaRotina(i) && !Regras.ehExercicio(i.nome)) return { ...base, acao: 'mudar', hora: '', data: '', periodo: n.periodo, vale: 'todo' };
+  // Hoje ela já foi feita: querer de novo é uma vez a mais. Tarefa com data nova também é outra.
+  if ((n.tipo === 'hoje' && (n.data !== hoje || Regras.feito(estado, i, hoje) || !Regras.ocorre(i, hoje))) || (n.tipo !== 'rotina' && n.tipo !== 'hoje' && n.data && n.data !== i.data)) return x;
+  return { ...base, acao: 'jaTem' };
+}
 function entenderFala() {
   const f = rascunho, { pergunta, registro, pensamento, itens: l = [] } = Voz.pedir(f.texto, hoje, horaAgora(), alvosDaVoz());
   if (pergunta) { f.resposta = responder(pergunta); f.texto = f.aviso = ''; desenharFolha(); folha.scrollTop = 0; return; }
@@ -1187,7 +1246,7 @@ function entenderFala() {
   if (pensamento) { guardarRascunho('falar'); const d = doDiario(hoje), g = guardados[d.id] || d; abrirFolha({ ...g, pensamento: [g.pensamento, pensamento].filter(Boolean).join(' ').slice(0, 400) }, true); return; }
   if (!l.length) { f.aviso = f.texto.trim() ? 'Não entendi. Tente algo como "comprar desodorante" ou "já tomei banho".' : 'Fale ou escreva o que você precisa.'; return desenharFolha(); }
   // Tudo passa pela conferência: a pessoa vê o que foi entendido e confirma.
-  f.aviso = ''; f.itens = l; desenharFolha(); folha.scrollTop = 0;
+  f.aviso = ''; f.itens = l.map(semRepetir); desenharFolha(); folha.scrollTop = 0;
 }
 /** "Registro da tarde: ansiedade 6": abre o registro do momento já marcado, para conferir e salvar. */
 function abrirRegistroFalado({ momento, texto }) {
@@ -1228,7 +1287,7 @@ function erroDoPedido(itens, f) {
 }
 function criarFalados() {
   // "Criar" escolhido na lista de um comando vira um item novo, já feito.
-  const itens = rascunho.itens.map((x) => (x.alvo === 'novo' ? { ...x.novo, feito: { ...x.novo.feito, hora: x.hora || '', ini: eHora(x.ini) && x.ini < x.hora ? x.ini : '' } } : x)), erro = erroDoPedido(itens, rascunho);
+  const itens = rascunho.itens.map((x) => (x.alvo === 'novo' && !x.novo.feito ? x.novo : x.alvo === 'novo' ? { ...x.novo, feito: { ...x.novo.feito, hora: x.hora || '', ini: eHora(x.ini) && x.ini < x.hora ? x.ini : '' } } : x)), erro = erroDoPedido(itens, rascunho);
   if (erro) { $('#f-erro').textContent = erro; return; }
   fazerPedido(itens, rascunho);
 }
@@ -1276,8 +1335,8 @@ function alvosDaVoz() {
   for (const [per, x] of Object.entries(Regras.dentesDoDia(estado, hoje) || {})) if (x?.extra) l.push({ id: 'dentes:' + per, nome: 'Escovar os dentes', tipo: 'dentes', fez: !!x.marca, periodo: per === 'manha' ? 0 : 2 });
   return l;
 }
-const NOME_ACAO = { feito: 'Marcar como feito', desfazer: 'Desmarcar', paginas: 'Anotar páginas', copos: 'Somar garrafas', menosCopo: 'Tirar garrafas', chegar: 'Marcar a chegada', mudar: 'Mudar', pausar: 'Pausar', retomar: 'Voltar à rotina', apagar: 'Apagar' };
-const serveNoComando = (x, a) => (x.acao === 'mudar' ? a.item : x.acao === 'pausar' ? a.tipo === 'rotina' : x.acao === 'retomar' ? a.pausada : x.acao === 'apagar' ? a.item || a.tipo === 'meta' : x.acao === 'paginas' ? a.paginas : /[cC]opo/.test(x.acao) ? a.copos : !a.paginas);
+const NOME_ACAO = { feito: 'Marcar como feito', desfazer: 'Desmarcar', paginas: 'Anotar páginas', copos: 'Somar garrafas', menosCopo: 'Tirar garrafas', chegar: 'Marcar a chegada', mudar: 'Mudar', pausar: 'Pausar', retomar: 'Voltar à rotina', apagar: 'Apagar', jaTem: 'Já está no app' };
+const serveNoComando = (x, a) => (x.acao === 'mudar' || x.acao === 'jaTem' ? a.item : x.acao === 'pausar' ? a.tipo === 'rotina' : x.acao === 'retomar' ? a.pausada : x.acao === 'apagar' ? a.item || a.tipo === 'meta' : x.acao === 'paginas' ? a.paginas : /[cC]opo/.test(x.acao) ? a.copos : !a.paginas);
 function cartaoComando(x, k) {
   const todos = alvosDaVoz().filter((a) => a.id === x.alvo || serveNoComando(x, a)), ordem = [...new Set([x.alvo, ...x.opcoes])].map((id) => todos.find((a) => a.id === id)).filter(Boolean), resto = todos.filter((a) => !ordem.includes(a)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const nome = (a) => esc(a.nome) + (a.item || a.tipo === 'meta' ? '' : a.periodo === 0 ? ', de manhã' : ', à noite'), a = todos.find((y) => y.id === x.alvo), campo = (t, n, tipo, v) => `<label class="rotulo">${t}<input class="campo" type="${tipo}" name="v-${n}-${k}" value="${v}"></label>`;
@@ -1285,7 +1344,7 @@ function cartaoComando(x, k) {
     x.hora && (!a || a.tipo === 'rotina') ? `<label class="rotulo">Vale para<select class="campo" name="v-vale-${k}">${opcoes([['hoje', 'Só hoje'], ['todo', 'Sempre'], ...(Regras.temTrabalho(estado) ? [['trab', 'Dias de trabalho'], ['folga', 'Folgas']] : [])], x.vale)}</select></label>` : ''].join('')
     : x.acao === 'pausar' ? campo('Até', 'ate', 'date', x.ate) : x.acao === 'paginas' ? campo('Quantas páginas', 'n', 'number', x.n || Regras.minimoDe(dados.registros[x.alvo] || {nome: '', categoria: ''}) || '') : x.acao === 'feito' && (x.hora || x.futura) ? campo('Terminou às', 'hora', 'time', x.futura ? horaAgora() : x.hora) : '';
   return `<div class="entendido"><div class="nome"><b>${NOME_ACAO[x.acao]}</b><button type="button" data-a="tirarFalado" data-id="${k}" aria-label="Tirar: ${NOME_ACAO[x.acao]}">${svg('fechar')}</button></div>
-    ${x.acao === 'chegar' ? '' : `<select class="campo" name="v-alvo-${k}" aria-label="O quê">${opcoes([...(x.alvo ? [] : [['', 'Escolha qual é']]), ...(x.novo ? [['novo', `Criar: ${esc(x.novo.nome)}`]] : []), ...[...ordem, ...resto].map((y) => [esc(y.id), nome(y)])], x.alvo)}</select>`}
+    ${x.acao === 'chegar' ? '' : `<select class="campo" name="v-alvo-${k}" aria-label="O quê">${opcoes([...(x.alvo ? [] : [['', 'Escolha qual é']]), ...(x.novo ? [['novo', `Criar outra: ${esc(x.novo.nome)}`]] : []), ...[...ordem, ...resto].map((y) => [esc(y.id), nome(y)])], x.alvo)}</select>`}
     ${campos ? `<div class="par">${campos}</div>` : ''}${!x.alvo ? `<p class="legenda">${x.opcoes.length ? 'Achei mais de um parecido com' : 'Não achei'} "${esc(x.dito)}".${x.novo ? ' Escolha ou crie.' : ''}</p>` : ''}</div>`;
 }
 function erroDoComando(x) {
@@ -1305,6 +1364,7 @@ function montarComando(x, m, alvos) {
   const pega = (id) => m.get(id) ?? dados.registros[id], poe = (r) => m.set(r.id, r), agora = horaAgora(), data = x.data || hoje, a = alvos.find((y) => y.id === x.alvo), i = pega(x.alvo), nome = a?.nome;
   const diario = (d) => m.get('d:' + d) ?? doDiario(d), as = x.hora || (data === hoje ? agora : ''), ini = eHora(x.ini) && x.ini < as ? x.ini : '', quandoFoi = ini ? `, das ${ini} às ${as}` : x.hora ? `, às ${as}` : data < hoje ? `, ${quando(data)}` : '';
   const check = (id, d, feito, mais = {}) => { const k = Regras.idFeito(id, d); poe({ ...pega(k), id: k, tipo: 'feito', item: id, data: d, feito, em: hoje, as: feito ? as : '', ini: feito ? ini : '', apagado: false, ...mais }); };
+  if (x.acao === 'jaTem') return { nada: true, frase: `"${nome}" já está no app` };
   if (x.acao === 'chegar') { poe({ ...diario(hoje), chegou: x.hora || agora, emCasa: 'sim' }); return { frase: `Chegada marcada às ${x.hora || agora}` }; }
   if (x.acao === 'feito' || x.acao === 'desfazer') {
     const on = x.acao === 'feito', nada = a.fez === on && !x.hora;
@@ -1319,6 +1379,9 @@ function montarComando(x, m, alvos) {
     const unica = i.repete.tipo === 'nunca', d = unica ? i.data : Regras.ocorre(estado.porId.get(i.id), data) ? data : (on && Regras.atrasada(estado, i, hoje)) || data;
     if ((unica ? a.fez : Regras.feito(estado, i, d)) === on && !x.hora) return { ...diz, nada: true, frase: `"${nome}" já estava ${on ? 'marcado' : 'sem marcar'}` };
     check(i.id, d, on, a.copos ? { copos: on ? [...Regras.coposDoDia(estado, i, d), ...Array(a.copos).fill(as)].slice(0, a.copos) : [] } : {});
+    // Corrigir a hora do que já está feito junto com um passo vale para a linha inteira.
+    const li = on && x.hora && Regras.linhasDoDia(estado, d, hoje, agora).find((y) => y.passo && y.ok && y.itens.some((z) => z.id === i.id));
+    if (li) { for (const z of li.itens) if (z.id !== i.id) check(z.id, d, true); if (passoFeito(li.passo)) { const y = diario(d); poe({ ...y, passos: { ...y.passos, [li.passo.id]: as } }); } }
     return { frase: on ? `"${nome}" feito${quandoFoi}` : `"${nome}" desmarcado` };
   }
   if (x.acao === 'paginas') {
@@ -1328,7 +1391,7 @@ function montarComando(x, m, alvos) {
   }
   if (/[cC]opo/.test(x.acao)) {
     const antes = pega(Regras.idFeito(i.id, data))?.copos || [], l = x.acao === 'copos' ? [...antes, ...Array(x.n).fill(as)].slice(0, Math.max(a.copos, antes.length)) : antes.slice(0, Math.max(0, antes.length - x.n)), pronto = l.length >= a.copos;
-    check(i.id, data, pronto, { copos: l, as: pronto ? l.at(-1) : '', ini: '' });
+    check(i.id, data, pronto, { copos: l, de: a.copos, as: pronto ? l.at(-1) : '', ini: '' });
     return { frase: pronto ? 'Meta de água batida' : `Água: ${l.length} de ${a.copos} garrafas` };
   }
   if (x.acao === 'apagar') { poe({ ...i, apagado: true }); return { frase: `"${nome}" apagado` }; }
@@ -1435,9 +1498,9 @@ function comXp(mudar, contar) {
 }
 function mudarCopos(id, data, mais) {
   const i = dados.registros[id], total = Regras.coposDe(i), antes = Regras.coposDoDia(estado, i, data), l = mais > 0 ? [...antes, data === hoje ? horaAgora() : ''] : antes.slice(0, -1), pronto = l.length >= total;
-  comXp(() => gravar({ id: Regras.idFeito(id, data), tipo: 'feito', item: id, data, feito: pronto, em: hoje, as: pronto ? l.at(-1) : '', copos: l }), (xp, volta) => {
+  comXp(() => gravar({ id: Regras.idFeito(id, data), tipo: 'feito', item: id, data, feito: pronto, em: hoje, as: pronto ? l.at(-1) : '', copos: l, de: total }), (xp, volta) => {
     const prox = !pronto && data === hoje && proximaAgua(i);
-    avisar(pronto ? `Meta de água batida! ${xp}` : `${l.length} de ${total} garrafas.${prox ? ` Próxima às ${prox}.` : ''}`, mais > 0 ? volta : null);
+    avisar(pronto ? `Meta de água batida! ${xp}` : `${litros(l.length)} de ${litros(total)}.${xp ? ` ${xp}.` : ''}${prox ? ` Próxima às ${prox}.` : ''}`, mais > 0 ? volta : null);
   });
 }
 /** O que passa a ter hora por causa deste check. */
@@ -1457,8 +1520,9 @@ const ACOES = {
   },
   horaDentes(per) { const m = doDiario(dia).passos['dentes:' + per]; abrirFolha({ id: 'h:dentes:' + per, tipo: 'hora', passo: 'dentes:' + per, data: dia, nome: 'Escovar os dentes', feito: true, h: eHora(m) ? m : per === 'manha' ? '07:00' : '22:00' }); },
   ajustarPasso(id, b) {
+    $('#aviso').classList.remove('on');
     const lista = b.dataset.lista, p = (lista.startsWith('manha') ? Regras.manhaDoDia : Regras.noiteDoDia)(estado, dia).passos.find((x) => x.id === id);
-    if (passoFeito(p)) return abrirFolha({ id: 'h:' + id, tipo: 'hora', passo: id, desenho: p.ligado === 'desenho', data: dia, nome: p.nome, feito: true, h: eHora(p.marca) ? p.marca : p.em });
+    if (passoFeito(p)) return abrirFolha({ id: 'h:' + id, tipo: 'hora', passo: id, desenho: p.ligado === 'desenho', data: dia, nome: p.nome, feito: true, itens: Regras.linhasDoDia(estado, dia, hoje, horaAgora()).find((x) => x.passo?.id === id)?.itens.map((i) => i.id), h: eHora(p.marca) ? p.marca : p.em });
     abrirFolha({ id: 'p:' + id, tipo: 'minutos', lista, passo: id, nome: p.nome, min: estado.ajustes[lista].passos.find((x) => x.id === id).min });
   },
   somar(n) {
@@ -1560,6 +1624,15 @@ const ACOES = {
     const hora = dia === hoje && !d.saiu && agora < m.entra ? agora : 'ok';
     comXp(() => (p.ligado ? gravar(desenhoFeito(!tinha)) : gravar({ ...d, passos: { ...d.passos, [id]: tinha ? '' : hora } }, ...(tinha ? [] : iguaisNaRotina([id], hora)))), (xp) => { if (!tinha && xp) avisar(xp); });
   },
+  /** O check de um passo na lista do dia. Marca e desmarca junto a rotina que é a mesma coisa. */
+  linha(id) {
+    const x = Regras.linhasDoDia(estado, dia, hoje, horaAgora()).find((y) => y.passo?.id === id); if (!x) return;
+    const d = doDiario(dia), agora = horaAgora(), manha = x.qual.startsWith('manha'), m = manha ? Regras.manhaDoDia(estado, dia) : Regras.noiteDoDia(estado, dia), on = !x.ok, i = x.itens[0];
+    // A hora só mede o ritmo enquanto a manhã ou a noite acontece; marcado depois, vale só como feito.
+    const hora = dia === hoje && (manha ? !d.saiu && agora < m.entra : agora >= m.sai) ? agora : 'ok', as = eHora(hora) || x.de !== null ? agora : '';
+    comXp(() => gravar({ ...d, passos: { ...d.passos, [id]: on ? hora : '' } }, ...x.itens.filter((y) => Regras.feito(estado, y, dia) !== on).map((y) => ({ id: Regras.idFeito(y.id, dia), tipo: 'feito', item: y.id, data: dia, feito: on, em: hoje, as: on ? as : '' }))),
+      (xp, volta) => on && avisar(`"${i && x.itens.length === 1 ? i.nome : x.passo.nome}" concluída. ${xp}`.trim(), volta, 'Desfazer', dia === hoje ? (eHora(hora) ? ['ajustarPasso', id, 'Fiz em outra hora', x.qual] : i ? ['ajustarHora', i.id, 'Fiz em outra hora'] : null) : null));
+  },
   chegar() {
     const d = doDiario(dia), chegou = d.chegou ? '' : horaAgora();
     // Quem chegou está em casa: responde a pergunta da noite. Desmarcar devolve a pergunta, se ela ainda não foi respondida.
@@ -1628,6 +1701,7 @@ const ACOES = {
     avisar('De volta à rotina.', gravar({ ...i, pausas: i.pausas.map((p) => (p.ate >= hoje ? { ...p, ate: ontem } : p)).filter((p) => p.de <= p.ate) }));
   },
   horaDaFicha() { const { id } = rascunho; fecharFolha(); ACOES.ajustarHora(id); },
+  menorDe(id) { abrirMenor(dados.registros[id]); },
   menorDaFolha() { const i = dados.registros[rascunho.id]; folha.close(); abrirMenor(i); },
   idealDeVolta() { const i = dados.registros[rascunho.item]; folha.close(); avisar('De volta ao ideal.', gravar({ ...i, menor: null })); },
   editar(id) { abrirFolha(guardados[id] || { data: '', inicio: hoje, antes: 0, ...dados.registros[id] }, !!guardados[id]); },
@@ -1723,11 +1797,11 @@ document.addEventListener('submit', async (e) => {
     guardarRascunho('trabalho'); gravar({ ...estado.ajustes, id: 'ajustes', tipo: 'ajustes', trabalho: { dias, entra, sai, casaDe, casaAte, rotas, lugar } });
     folha.close(); avisar('Horários salvos.'); atualizarClima(); feriadosEm = 0; atualizarFeriados();
   } else if (qual === 'salvar-hora') {
-    lerFolha(); const { item: id, passo, desenho, data, h, feito, segue } = rascunho, i = dados.registros[id], d = doDiario(data), sempre = e.submitter?.value === 'sempre';
+    lerFolha(); const { item: id, passo, itens: juntos, desenho, data, h, feito, segue } = rascunho, i = dados.registros[id], d = doDiario(data), sempre = e.submitter?.value === 'sempre';
     folha.close();
     if (feito) {
       const k = Regras.idFeito(desenho ? Regras.DESENHO : id, data);
-      return avisar('Hora corrigida.', gravar(passo && !desenho ? { ...d, passos: { ...d.passos, [passo]: h } } : { ...dados.registros[k], as: h, ini: dados.registros[k].ini < h ? dados.registros[k].ini : '' }));
+      return avisar('Hora corrigida.', gravar(...(juntos || []).map((x) => dados.registros[Regras.idFeito(x, data)]).filter((r) => r?.feito).map((r) => ({ ...r, as: h })), passo && !desenho ? { ...d, passos: { ...d.passos, [passo]: h } } : { ...dados.registros[k], as: h, ini: dados.registros[k].ini < h ? dados.registros[k].ini : '' }));
     }
     if (i.repete.tipo === 'nunca') return avisar('Horário salvo.', gravar({ ...i, hora: h }));
     const muda = { ...i, ...(i.categoria === 'rotina' && !segue !== !!i.fixa ? { fixa: !segue } : {}), ...(i.hora || i.horaTrab ? {} : { lembrete: true }) };
@@ -1741,7 +1815,7 @@ document.addEventListener('submit', async (e) => {
   } else if (qual === 'salvar-paginas') {
     lerFolha(); const { item: id, data, n } = rascunho, i = dados.registros[id], k = Regras.idFeito(id, data), min = Regras.minimoDe(i), feito = n >= min;
     folha.close();
-    comXp(() => gravar({ id: k, tipo: 'feito', item: id, data, feito, em: hoje, as: n ? dados.registros[k]?.as || (data === hoje ? horaAgora() : '') : '', paginas: n }), (xp, volta) =>
+    comXp(() => gravar({ id: k, tipo: 'feito', item: id, data, feito, em: hoje, as: n ? dados.registros[k]?.as || (data === hoje ? horaAgora() : '') : '', paginas: n, de: min }), (xp, volta) =>
       avisar(!n ? 'Anotação zerada.' : `${n} ${n === 1 ? 'página' : 'páginas'}. ${feito ? (n >= Regras.paginasDe(i) ? 'Ideal batido! ' : '') + xp : `Faltam ${min - n} para o mínimo.`}`.trim(), volta));
   } else if (qual === 'salvar-menor') {
     lerFolha(); const { item: id, texto } = rascunho; if (!texto) return;
@@ -1780,7 +1854,10 @@ document.addEventListener('submit', async (e) => {
     const erro = !i.nome ? 'Dê um nome.' : i.repete.tipo === 'semanal' && !i.repete.dias.length ? 'Escolha pelo menos um dia da semana.'
       : i.repete.tipo === 'nunca' && i.hora && !i.data && !ehLembrete(i) ? 'Para usar horário, escolha também a data.' : '';
     if (erro) { $('#f-erro').textContent = erro; return; }
-    const novo = !i.id; guardarRascunho(i.id || 'novo');
+    const novo = !i.id, igual = novo && (i.categoria === 'rotina' || !ehLembrete(i)) && i.repete.tipo !== 'nunca' && jaExiste(i.nome);
+    if (igual && i.repetida !== i.nome) { i.repetida = i.nome; $('#f-erro').textContent = `Você já tem "${igual.nome}". Para criar outra mesmo assim, toque em Salvar de novo.`; return; }
+    delete i.repetida; if (novo && i.categoria === 'rotina') i.nome = Regras.nomePadrao(i.nome);
+    guardarRascunho(i.id || 'novo');
     // Empurrar a data conta como adiamento, e o prazo original continua valendo no relatório.
     const velho = dados.registros[i.id];
     if (velho?.data && velho.data <= hoje && i.data > velho.data && i.repete.tipo === 'nunca') { i.adiada = (velho.adiada || 0) + 1; i.primeira = velho.primeira || velho.data; }

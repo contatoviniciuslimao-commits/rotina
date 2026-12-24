@@ -6,6 +6,7 @@
   --bloco: light-dark(#e3e4dc, #252724); --item: light-dark(#f8f8f4, #363933);
   --painel: light-dark(#171817, #252724); --ladrilho: light-dark(#2b2d29, #363933);
   --acao: light-dark(#171817, #d4f542); --sobre-acao: light-dark(#d4f542, #171817); --alerta: light-dark(#b3261e, #ff9a8f);
+  --verde: light-dark(#5f7a00, #d4f542); --meio: light-dark(#c9cbbf, #6c7a2a);
   --titulo: Titulo, Impact, "Arial Narrow", sans-serif; --numero: Numero, Impact, "Arial Narrow", sans-serif;
   --destaque: Destaque, -apple-system, system-ui, Roboto, sans-serif; --texto: Texto, -apple-system, system-ui, Roboto, sans-serif;
   --base: env(safe-area-inset-bottom, 0px); }
@@ -96,8 +97,7 @@ h1 { font-size: 48px; margin: 12px 0 10px; }
 /* Personagem: fundo verde-limão, para o traço preto aparecer também no modo escuro */
 .palco { position: relative; aspect-ratio: 1; max-height: 230px; width: 100%; border-radius: 18px; background: var(--limao); }
 .palco img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 10px; }
-.humor { margin: 8px 0; }
-.carta.humor h2 { margin: 0; }
+.humor { margin: 12px 0; } .simples .humor h2 { margin: 0 0 4px; }
 
 /* Feitas e mais opções */
 summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font-weight: 500; }
@@ -193,10 +193,9 @@ h1.longo { font-size: 36px; }
 textarea.campo { height: auto; padding: 10px 12px; resize: none; line-height: 1.4; }
 
 /* Marcar como feito */
-.marca { flex: none; width: 44px; height: 44px; margin-left: -10px; display: grid; place-items: center; }
-.marca i { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--fraca); display: grid; place-items: center; color: transparent; }
+.marca { flex: none; width: 44px; height: 44px; margin-right: -9px; margin-left: 2px; display: grid; place-items: center; } .meta .marca { margin: 0 0 0 -10px; }
+.marca i { width: 26px; height: 26px; border-radius: 9px; border: 2px solid var(--fraca); display: grid; place-items: center; color: transparent; }
 .marca svg { width: 16px; height: 16px; stroke-width: 3.2; }
-.gota { flex: none; width: 44px; margin-left: -10px; display: grid; place-items: center; } .gota svg { width: 24px; height: 24px; fill: none; stroke: var(--fraca); stroke-width: 2; stroke-linejoin: round; }
 .conta-copos { flex: none; display: flex; align-items: center; margin-left: 10px; border: 1px solid var(--linha); border-radius: 12px; background: var(--fundo); }
 .conta-copos button { width: 44px; height: 44px; font: 700 22px/1 var(--destaque); } .conta-copos button:last-child { background: var(--acao); color: var(--sobre-acao); border-radius: 11px; } .conta-copos button:disabled { opacity: .35; }
 .copo { width: 28px; height: 28px; margin: 0 6px; fill: none; stroke: var(--tinta); stroke-width: 1.8; stroke-linejoin: round; } .copo .nivel-agua { fill: var(--acao); stroke: none; }
@@ -225,11 +224,12 @@ h2 span { font: 500 14px/1.4 var(--texto); text-transform: none; color: var(--fr
 .periodos { margin-bottom: 10px; } .periodos button { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .periodos i { font-style: normal; font-size: 12px; min-width: 20px; padding: 1px 5px; border-radius: 10px; border: 1px solid currentColor; }
 .periodo { font-size: 12px; font-weight: 500; text-transform: uppercase; color: var(--fraca); margin: 12px 0 6px; }
-.carta { display: grid; gap: 6px; }
-.linha, .caixa, .vazio { background: var(--carta); border-radius: 14px; padding: 0 14px; }
+.carta { display: grid; }
+.carta { background: var(--carta); border-radius: 16px; overflow: hidden; }
+.linha, .caixa, .vazio { padding: 0 12px; }
+.carta > * + * { border-top: 1px solid var(--linha); }
 .linha { display: flex; align-items: center; min-height: 54px; }
-.linha:nth-child(even) { background: var(--carta2); }
-.linha .abrir { flex: 1; text-align: left; min-height: 44px; padding: 8px 0; }
+.linha .abrir { flex: 1; text-align: left; min-height: 44px; padding: 9px 0; }
 .linha b { display: block; font: 700 16px/1.2 var(--destaque); overflow-wrap: anywhere; }
 .linha small { display: block; font-size: 13px; line-height: 1.35; color: var(--fraca); margin-top: 1px; }
 .tarde { background: var(--urgente); color: #fff; font-weight: 500; border-radius: 6px; padding: 1px 7px; }
@@ -238,11 +238,41 @@ h2 span { font: 500 14px/1.4 var(--texto); text-transform: none; color: var(--fr
 .linha.feita .hora { color: var(--fraca); }
 .seq { text-align: right; font-size: 12px; color: var(--fraca); line-height: 1.1; padding-left: 10px; }
 .seq strong { display: block; font: 700 26px/1 var(--numero); color: var(--tinta); }
-.pontos { display: flex; gap: 4px; margin-top: 6px; }
-.pontos i { width: 16px; height: 6px; border-radius: 3px; }
-.pontos .s { background: var(--acao); } .pontos .n { border: 1.5px solid var(--linha); }
+.pontos { display: flex; gap: 4px; margin-top: 7px; }
+.pontos i { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-style: normal; color: var(--fraca); } .pontos em { font: 500 11px/1 var(--texto); }
+.pontos .s { background: var(--acao); color: var(--sobre-acao); } .pontos .n { box-shadow: inset 0 0 0 1.5px var(--linha); } .pontos .meio { background: linear-gradient(0deg, var(--meio) var(--p), transparent 0); box-shadow: inset 0 0 0 1.5px var(--linha); color: var(--tinta); }
 .vazio { color: var(--fraca); padding-block: 12px 4px; }
 .vazio button { color: var(--tinta); font: 700 15px/1 var(--destaque); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; min-height: 44px; display: block; }
+
+/* Cada assunto tem um ícone e uma cor, iguais no modo claro e no escuro */
+.peca { flex: none; width: 34px; height: 34px; margin-right: 11px; border-radius: 10px; display: grid; place-items: center; background: var(--c, #c9cbc2); color: #171817; }
+.peca svg { width: 20px; height: 20px; stroke-width: 2; }
+.t-agua { --c: #8fd0ff; } .t-higiene { --c: #8ce6dc; } .t-dentes { --c: #c5f0e4; } .t-comida { --c: #ffd968; } .t-movimento { --c: #ffa9b8; } .t-sono { --c: #c3b1ff; } .t-casa { --c: #e3c39a; } .t-estudo { --c: #f3b3ee; } .t-desenho { --c: #d4f542; } .t-metas { --c: #f3f3ed; } .t-registro { --c: #dcdcff; } .t-compromisso { --c: #f3f3ed; }
+.linha.feita .peca { opacity: .55; } .linha.atrasada .peca { --c: var(--urgente); color: #fff; }
+.missao .peca { background: var(--preto); color: var(--limao); }
+
+/* Tela Hoje: a lista do dia e as gavetas */
+.resumo { margin: 0 4px 10px; font-size: 14px; } .bloco .carta + .carta { margin-top: 8px; } .resumo b { display: block; font: 700 15px/1.25 var(--destaque); } .bloco > .largo { margin: 0 0 10px; }
+.urgencia { color: var(--alerta); font-weight: 700; } .periodos svg { width: 17px; height: 17px; }
+.acoes-dia { gap: 8px; margin-top: 8px; } .acoes-dia .mais-um { margin: 0; flex-basis: 100%; }
+.gavetas { padding: 0; overflow: hidden; } .gaveta + .gaveta { border-top: 1px solid var(--linha); }
+.gaveta summary { min-height: 60px; padding: 8px 14px; gap: 0; } .gaveta summary b { display: block; font: 700 16px/1.2 var(--destaque); } .gaveta summary small { display: block; font-size: 13px; font-weight: 400; color: var(--fraca); }
+.gaveta summary > span:nth-child(2) { flex: 1; overflow-wrap: anywhere; } .gaveta > .caixa { padding: 2px 14px 16px; } .gaveta .caixa .caixa { padding: 0; } .gaveta .carta { margin: 0; }
+
+/* Nível: cuidados, pontos de atenção e a conta do XP */
+.cuidados { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .cuidado { display: flex; align-items: center; padding: 10px; border-radius: 14px; background: var(--carta); } .cuidado p { flex: 1; }
+.cuidado b { display: block; font: 700 14px/1.2 var(--destaque); overflow-wrap: anywhere; } .cuidado small { display: block; font-size: 12px; line-height: 1.3; color: var(--fraca); }
+.medida { display: flex; gap: 3px; margin-top: 6px; } .medida i { flex: 1; height: 5px; border-radius: 3px; background: var(--linha); } .ruim .medida .s { background: light-dark(#d2350f, #ff7a52); } .bem .medida .s { background: var(--verde); }
+.sinais { margin: 8px 0 12px; } .simples > .painel.nivel { margin-top: 12px; }
+.ponto { display: flex; align-items: start; padding: 12px; } .ponto > div { flex: 1; } .ponto b { display: block; font: 700 16px/1.2 var(--destaque); } .ponto p { font-size: 14px; } .ponto .dica { color: var(--fraca); } .ponto .barra { margin-top: 8px; }
+.dia-xp summary { padding: 0 12px; min-height: 48px; } .dia-xp summary b { flex: 1; font: 700 16px/1.2 var(--destaque); } .dia-xp summary .hora { font: 700 16px/1 var(--destaque); } .dia-xp summary::after { margin-left: 4px; }
+.dia-xp ul { list-style: none; margin: 0; padding: 0 12px 10px; } .dia-xp li { display: flex; gap: 12px; margin: 0; padding: 4px 0; font-size: 14px; } .dia-xp li span { flex: 1; overflow-wrap: anywhere; } .dia-xp li b { font: 700 14px/1.4 var(--destaque); } .dia-xp .legenda { padding: 0 12px 12px; }
+.soma { gap: 4px; } .soma p { display: flex; justify-content: space-between; } .caixa.soma p b { display: inline; margin: 0; } .regras-xp { margin-top: 16px; } .regras-xp .carta { margin-top: 6px; }
+
+/* Rotina: a semana em colunas e os grupos por período */
+.resumo-semana { display: flex; align-items: center; gap: 16px; padding: 14px 16px; } .resumo-semana p { flex: 0 0 104px; font-size: 13px; line-height: 1.3; } .resumo-semana strong { display: block; font: 700 40px/1 var(--numero); color: var(--limao); }
+.colunas { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 12px; } .colunas i { display: block; height: 52px; margin-bottom: 4px; border-radius: 6px; background: linear-gradient(0deg, var(--limao) var(--p), #ffffff24 0); } .colunas .agora { font-weight: 700; color: var(--limao); }
+.simples h2.com-icone { justify-content: start; align-items: center; gap: 8px; } .com-icone svg { width: 22px; height: 22px; } .com-icone span { margin-left: auto; } .rotina-linha { align-items: start; } .rotina-linha .peca { margin-top: 10px; } .rotina-linha .seq { padding-top: 10px; } .rotina-linha .seq strong { font-size: 22px; }
 
 /* Rotina, Tarefas e Ajustes */
 .simples > p { margin-bottom: 14px; }
