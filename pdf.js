@@ -103,7 +103,7 @@ const Pdf = (() => {
     const cA = X + 112, wA = temPensamento ? 250 : W - 112 - 16, cB = X + 396, wB = W - 396 - 16;
     const linhas = (partes, w) => partes.filter(([, s]) => s && String(s).trim()).flatMap(([t, s], k) => [{ s: t, t: 11.5, cor: FRACA, h: 19, antes: k ? 8 : 0 }, ...d.quebrar(s, w).map((q) => ({ s: q, t: 14, h: 20, antes: 0 }))]);
     const alto = (l) => l.reduce((s, q) => s + q.h + q.antes, 0);
-    const escritos = semana.map((dia) => { const x = estado.diario.get(dia); return [dia, linhas(Regras.MOMENTOS.map((m) => [MOMENTO[m], momento(dia, m)?.texto]), wA), linhas([['Pensamento', x?.pensamento], ['O que diria a um amigo', x?.alternativa]], wB)]; }).filter(([, a, b]) => a.length + b.length);
+    const escritos = semana.map((dia) => { const x = estado.diario.get(dia); return [dia, linhas(Regras.MOMENTOS.map((m) => [MOMENTO[m], momento(dia, m)?.texto]), wA), linhas(x?.pensamentos ? [...Regras.MOMENTOS, 'dia'].filter((m) => x.pensamentos[m]).flatMap((m) => [[m === 'dia' ? 'Pensamento' : 'Pensamento, ' + MOMENTO[m].toLowerCase(), x.pensamentos[m].pensamento], ['O que diria a um amigo', x.pensamentos[m].alternativa]]) : [['Pensamento', x?.pensamento], ['O que diria a um amigo', x?.alternativa]], wB)]; }).filter(([, a, b]) => a.length + b.length);
     if (escritos.length) {
       d.nova(); y = Y + 14; d.texto('O que escrevi', X, y, { t: 18.5, forte: true }); y += 18;
       for (let [dia, a, b] of escritos) {

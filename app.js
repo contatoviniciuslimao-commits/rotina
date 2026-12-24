@@ -401,6 +401,69 @@ const doDiario = (d) => estado.diario.get(d) || { id: 'd:' + d, tipo: 'diario', 
 const APOIO = `<div class="carta caixa apoio"><p><b>Você não precisa passar por isso sem companhia.</b>Fale hoje com alguém de confiança ou com a profissional que te atende. O CVV atende 24 horas, de graça. Em emergência, ligue 192.</p><a class="botao" href="tel:188">Ligar para o CVV, 188</a></div>`;
 
 const MOMENTO = { manha: ['Manhã', 'Como você acordou?'], tarde: ['Tarde', 'Como está o seu dia até aqui?'], noite: ['Noite', 'Como foi o seu dia?'] };
+// ---------- textos do diário: cada um é de um dia e de um período, que a pessoa pode trocar ----------
+const DO_PERIODO = { manha: 'da manhã', tarde: 'da tarde', noite: 'da noite' };
+const nomeDoTexto = (tipo, m) => (tipo === 'diario' ? 'Pensamento' : 'Registro') + (DO_PERIODO[m] ? ' ' + DO_PERIODO[m] : '');
+/** Um pensamento por período. O que foi escrito antes de existir período fica em "dia". */
+const pensamentosDe = (d) => d.pensamentos || (d.pensamento || d.alternativa ? { dia: { pensamento: d.pensamento || '', alternativa: d.alternativa || '' } } : {});
+/** `pensamento` e `alternativa` do dia seguem com tudo junto, para o relatório e o servidor. */
+function comPensamentos(d, p) {
+  const l = [...Regras.MOMENTOS, 'dia'].map((m) => p[m]).filter(Boolean), junta = (k) => l.map((x) => x[k]).filter(Boolean).join('\n');
+  return { ...d, pensamentos: p, pensamento: junta('pensamento'), alternativa: junta('alternativa') };
+}
+const textoSalvo = (tipo, d, m) => (tipo === 'diario' ? pensamentosDe(doDiario(d)) : doDiario(d).momentos || {})[m];
+const chaveTexto = (tipo, d, m) => `d:${d}:${tipo === 'diario' ? 'p:' : ''}${m}`;
+const textoVazio = (f) => !(f.texto || f.pensamento || f.alternativa || Object.keys(f.notas || {}).length);
+const mudouDeLugar = (f) => !!f.de && (f.de.data !== f.data || f.de.momento !== (f.momento || 'dia'));
+/** O que já existe no lugar escolhido e não é este mesmo texto: ao salvar, os dois ficam juntos. */
+function jaNoLugar(f) {
+  if (f.de === undefined || (f.de && !mudouDeLugar(f))) return null;
+  const k = chaveTexto(f.tipo, f.data, f.momento), x = (k !== f.id && guardados[k]) || textoSalvo(f.tipo, f.data, f.momento);
+  return x && !textoVazio(x) ? x : null;
+}
+const juntarTextos = (a, b) => (!a || !b ? a || b || '' : a.includes(b) ? a : a + '\n' + b);
+function novoTexto(tipo, d, m) {
+  const s = textoSalvo(tipo, d, m), f = { id: chaveTexto(tipo, d, m), tipo, data: d, momento: m, de: s ? { data: d, momento: m } : null };
+  return tipo === 'diario' ? { ...f, pensamento: s?.pensamento || '', alternativa: s?.alternativa || '' } : { ...f, notas: { ...(s?.notas || {}) }, texto: s?.texto || '', emCasa: doDiario(d).emCasa || '' };
+}
+function abrirTexto(tipo, d, m, chave) {
+  const g = guardados[chave || chaveTexto(tipo, d, m)], f = g || novoTexto(tipo, d, m);
+  textoLido = textoSalvo(tipo, f.data, f.momento)?.texto || ''; abrirFolha(f, !!g);
+}
+/** Quem escreve costuma escrever depois: sugere o período que acabou de passar, se ele ainda está em branco. */
+function periodoSugerido(tipo, d) {
+  const l = Regras.MOMENTOS, livre = (x, m) => !textoSalvo(tipo, x, m) && !guardados[chaveTexto(tipo, x, m)];
+  if (d < hoje) return [d, [...l].reverse().find((m) => livre(d, m)) || 'noite'];
+  const k = l.indexOf(momentoAgora());
+  if (horaAgora() < '05:00' && livre(Regras.somar(hoje, -1), 'noite')) return [Regras.somar(hoje, -1), 'noite'];
+  return [hoje, k > 0 && livre(hoje, l[k - 1]) ? l[k - 1] : l[k]];
+}
+/** Troca o período ou o dia. O que já foi escrito vai junto; com a folha em branco, abre o que houver lá. */
+function trocarQuando(data, momento) {
+  pararEscuta(true); lerFolha();
+  const f = rascunho, velho = f.id, y = folha.scrollTop, outroDia = data !== f.data;
+  if (!outroDia && momento === f.momento) return;
+  if (textoVazio(f)) {
+    const g = guardados[chaveTexto(f.tipo, data, momento)];
+    rascunho = structuredClone(g || novoTexto(f.tipo, data, momento)); textoLido = textoSalvo(f.tipo, data, momento)?.texto || ''; retomado = !!g;
+    desenharFolha(); lerFolha(); inicial = g ? '' : JSON.stringify(rascunho);
+  } else {
+    if (f.de === undefined) f.de = textoSalvo(f.tipo, f.data, f.momento || 'dia') ? { data: f.data, momento: f.momento || 'dia' } : null;
+    if (outroDia && f.tipo === 'registro') f.emCasa = doDiario(data).emCasa || '';
+    f.data = data; f.momento = momento; f.id = '+'; f.id = chaveTexto(f.tipo, data, momento) + (jaNoLugar(f) ? ':+' : '');
+    if (retomado && velho !== f.id) guardarRascunho(velho);
+    desenharFolha(); lerFolha();
+  }
+  folha.scrollTop = y;
+}
+function campoQuando(f) {
+  const nomeDia = (d) => (d === hoje ? 'Hoje' : d === Regras.somar(hoje, -1) ? 'Ontem' : maiuscula(DIAS[Regras.diaSemana(d)])) + ', ' + dataCurta(d), dias = Array.from({ length: 31 }, (_, k) => Regras.somar(hoje, -k));
+  if (!dias.includes(f.data)) dias.push(f.data);
+  const lugar = (x) => (DO_PERIODO[x.momento] || 'do dia').replace(/^d/, '') + (f.de && f.de.data !== f.data ? ` de ${dataCurta(x.data)}` : ''), ja = jaNoLugar(f), mudou = mudouDeLugar(f) && f.de.momento !== 'dia';
+  const nota = [mudou && `Ao salvar, sai d${lugar(f.de)} e vai para ${lugar(f)}.`, ja && `Já existe um ${f.tipo === 'diario' ? 'pensamento' : 'registro'} d${lugar(f)}. Ao salvar, os dois ficam juntos.`].filter(Boolean).join(' ');
+  return `<fieldset class="quando"><legend>Quando foi?</legend><div class="segmento">${Regras.MOMENTOS.map((m) => `<button type="button" data-a="periodoDoTexto" data-id="${m}" aria-pressed="${m === f.momento}">${MOMENTO[m][0]}</button>`).join('')}</div>
+    <select class="campo" id="f-dia-texto" aria-label="Dia">${opcoes(dias.map((d) => [d, nomeDia(d)]), f.data)}</select><p class="legenda" role="status">${nota}</p></fieldset>`;
+}
 const EM_CASA = { sim: 'Sim', volto: 'Não, mas volto hoje', fora: 'Não, vou dormir fora' };
 const momentoAgora = () => { const h = horaAgora(); return h < '11' ? 'manha' : h < '17' ? 'tarde' : 'noite'; };
 
@@ -419,20 +482,22 @@ function fecharDia() {
 
 // ---------- diário: tudo o que a pessoa escreveu ----------
 /** Textos que ficaram só neste aparelho, porque a folha foi fechada sem salvar. */
-const naoSalvos = (d) => Object.entries(guardados).filter(([k, f]) => (d ? k === 'd:' + d || k.startsWith('d:' + d + ':') : /^d:\d{4}-/.test(k)) && (f.pensamento || f.alternativa || f.texto || Object.keys(f.notas || {}).length))
-  .filter(([, f]) => { const s = doDiario(f.data); return f.tipo === 'diario' ? f.pensamento !== s.pensamento || f.alternativa !== s.alternativa : JSON.stringify([f.notas, f.texto]) !== JSON.stringify([s.momentos?.[f.momento]?.notas || {}, s.momentos?.[f.momento]?.texto || '']); });
+const naoSalvos = (d) => Object.entries(guardados).filter(([k, f]) => /^d:\d{4}-/.test(k) && (!d || f.data === d) && !textoVazio(f))
+  .filter(([, f]) => { const s = textoSalvo(f.tipo, f.data, f.momento || 'dia') || {}; return mudouDeLugar(f) || (f.tipo === 'diario' ? f.pensamento !== (s.pensamento || '') || f.alternativa !== (s.alternativa || '') : JSON.stringify([f.notas, f.texto]) !== JSON.stringify([s.notas || {}, s.texto || ''])); });
 /** O que foi escrito em um dia. Toque em um texto para abrir. */
 function escritosDoDia(d) {
-  const x = doDiario(d), texto = (a, id, nome, notas, t, extra = '') => `<button type="button" class="texto-diario" data-a="${a}" data-id="${id}" data-dia="${d}"><span class="escrito"><b>${nome}</b>${notas ? `<small>${notas}</small>` : ''}${esc(t)}${extra}</span></button>`;
-  return [...naoSalvos(d).map(([, f]) => texto(f.tipo === 'diario' ? 'pensamento' : 'registrar', f.momento || '', `${f.tipo === 'diario' ? 'Pensamento' : MOMENTO[f.momento][0]}<i class="tarde">Não foi salvo. Toque para salvar</i>`, '', f.pensamento || f.texto || f.alternativa || '')),
+  const x = doDiario(d), p = pensamentosDe(x), texto = (a, id, nome, notas, t, extra = '', chave = '') => `<button type="button" class="texto-diario" data-a="${a}" data-id="${id}" data-dia="${d}"${chave ? ` data-chave="${chave}"` : ''}><span class="escrito"><b>${nome}</b>${notas ? `<small>${notas}</small>` : ''}${esc(t)}${extra}</span></button>`;
+  return [...naoSalvos(d).map(([k, f]) => texto(f.tipo === 'diario' ? 'pensamento' : 'registrar', f.momento || 'dia', `${nomeDoTexto(f.tipo, f.momento)}<i class="tarde">Não foi salvo. Toque para salvar</i>`, '', f.pensamento || f.texto || f.alternativa || '', '', k)),
     ...Regras.MOMENTOS.filter((m) => x.momentos?.[m]).map((m) => texto('registrar', m, MOMENTO[m][0], Regras.notasTexto(x.momentos[m]), x.momentos[m].texto || '')),
-    ...(x.pensamento || x.alternativa ? [texto('pensamento', '', 'Pensamento', '', x.pensamento || '', x.alternativa ? `<small>O que você diria a um amigo</small>${esc(x.alternativa)}` : '')] : [])];
+    ...[...Regras.MOMENTOS, 'dia'].filter((m) => p[m]).map((m) => texto('pensamento', m, nomeDoTexto('diario', m), '', p[m].pensamento || '', p[m].alternativa ? `<small>O que você diria a um amigo</small>${esc(p[m].alternativa)}` : ''))];
 }
+/** Escrever no diário: o registro e o pensamento, cada um com o seu período e o seu dia. */
+const botoesDiario = (d) => `<div class="escrever"><button type="button" class="botao leve" data-a="registrar" data-dia="${d}">Fazer um registro</button><button type="button" class="botao leve" data-a="pensamento" data-dia="${d}">Anotar pensamento</button></div>`;
 let diasNoDiario = 30;
 function telaDiario() {
   const dias = [...new Set([...estado.diario.keys(), ...naoSalvos().map(([, f]) => f.data)])].sort().reverse().map((d) => [d, escritosDoDia(d)]).filter(([, l]) => l.length), n = dias.reduce((s, [, l]) => s + l.length, 0);
   return `<section class="simples">${topo(hoje)}<h1>Diário</h1>${alternar()}<p class="nota">${n ? `${n} ${n === 1 ? 'texto seu' : 'textos seus'}, do mais novo ao mais antigo. Toque para abrir ou corrigir.` : ''}</p>
-    <button type="button" class="botao leve largo" data-a="pensamento" data-dia="${hoje}">${doDiario(hoje).pensamento ? 'Continuar o pensamento de hoje' : 'Anotar um pensamento'}</button>
+    ${botoesDiario(hoje)}
     ${n ? botaoPdf('Exportar a semana em PDF') : ''}
     ${dias.slice(0, diasNoDiario).map(([d, l]) => `<h2>${maiuscula(DIAS[Regras.diaSemana(d)])}<span>${dataCurta(d)}</span></h2>${carta(l)}`).join('') || '<div class="carta"><p class="vazio">Você ainda não escreveu nada. Os registros da manhã, da tarde e da noite aparecem aqui.</p></div>'}
     ${dias.length > diasNoDiario ? '<button type="button" class="mais-um" data-a="maisDiario">Ver dias mais antigos</button>' : ''}</section>`;
@@ -864,7 +929,7 @@ function telaHoje() {
       ${gavetaDia()}
       ${dia === hoje ? gaveta('lembretes', 'lembrete', 'Lembretes', lembretes.length ? `${lembretes.length} ${lembretes.length === 1 ? 'guardado' : 'guardados'}` : 'Nenhum guardado', `<div class="carta">${lembretes.slice(0, 6).map(linhaLembrete).join('')}<form class="rapido" data-f="lembrete"><input id="lembrete-novo" name="texto" maxlength="300" autocomplete="off" enterkeyhint="done" aria-label="Novo lembrete" placeholder="Ex.: Comprar desodorante"><button class="ok">Adicionar</button></form></div>${lembretes.length > 6 ? `<button type="button" class="mais-um" data-a="aba" data-id="tarefas">Ver os ${lembretes.length} lembretes</button>` : ''}`) : ''}
       ${sug ? gaveta('sugestao', 'ideia', 'Uma ideia para testar', esc(sug.item.nome), cartaoSugestao(sug)) : ''}
-      ${dia > hoje ? '' : gaveta('diario', 'estudo', 'Meu diário', escritos.length ? `${escritos.length} ${escritos.length === 1 ? 'texto' : 'textos'} ${dia === hoje ? 'hoje' : 'neste dia'}` : 'Registros e pensamentos', `${escritos.length ? carta(escritos) : ''}<button type="button" class="botao leve largo" data-a="pensamento">${doDiario(dia).pensamento ? 'Continuar o pensamento' : 'Anotar um pensamento'}</button><button type="button" class="mais-um" data-a="aba" data-id="diario">Ver tudo o que já escrevi</button>`, naoSalvos(dia).length > 0)}
+      ${dia > hoje ? '' : gaveta('diario', 'estudo', 'Meu diário', escritos.length ? `${escritos.length} ${escritos.length === 1 ? 'texto' : 'textos'} ${dia === hoje ? 'hoje' : 'neste dia'}` : 'Registros e pensamentos', `${escritos.length ? carta(escritos) : ''}${botoesDiario(dia)}<button type="button" class="mais-um" data-a="aba" data-id="diario">Ver tudo o que já escrevi</button>`, naoSalvos(dia).length > 0)}
       ${dia > hoje ? '' : gaveta('fechar', 'ok', 'Fechar o dia', 'O que atrapalhou', fecharDia(), dia === hoje && agora === 2 && !!Regras.precisaDeApoio(estado, hoje))}
     </div>
   </section>`;
@@ -1128,9 +1193,10 @@ function desenharFolha() {
   }
   if (f.tipo === 'registro') {
     const escala = ([k, t]) => `<fieldset><legend>${t}</legend><div class="escala">${Array.from({ length: 11 }, (_, n) => `<label><input type="radio" name="${k}" value="${n}"${Regras.notaDe(f, k) === n ? ' checked' : ''}>${n}</label>`).join('')}</div></fieldset>`;
-    folha.innerHTML = `<form data-f="salvar-registro">${cabeca(MOMENTO[f.momento][0])}
+    folha.innerHTML = `<form data-f="salvar-registro">${cabeca(nomeDoTexto('registro', f.momento))}
+      ${campoQuando(f)}
       ${botaoFalar()}
-      <label class="rotulo">${MOMENTO[f.momento][1]}<textarea class="campo" id="fala" name="texto" rows="3" maxlength="1500" placeholder="Fale ou escreva do seu jeito">${esc(f.texto)}</textarea></label>
+      <label class="rotulo">${f.momento === 'tarde' && (f.data < hoje || momentoAgora() !== 'tarde') ? 'Como foi a sua tarde?' : MOMENTO[f.momento][1]}<textarea class="campo" id="fala" name="texto" rows="3" maxlength="1500" placeholder="Fale ou escreva do seu jeito">${esc(f.texto)}</textarea></label>
       <p class="legenda" id="fala-aviso" role="status">Para marcar as escalas, diga o número: "felicidade 7, ansiedade 4".</p>
       ${f.momento === 'noite' ? `<fieldset><legend>Você está em casa?</legend><div class="fichas">${Object.entries(EM_CASA).map(([k, t]) => `<label class="ficha"><input type="radio" name="emCasa" value="${k}"${f.emCasa === k ? ' checked' : ''}>${t}</label>`).join('')}</div></fieldset>` : ''}
       <p class="legenda">De 0 (nada) a 10 (o máximo)</p>${Object.entries(Regras.MEDIDAS).map(escala).join('')}
@@ -1139,6 +1205,7 @@ function desenharFolha() {
   }
   if (f.tipo === 'diario') {
     folha.innerHTML = `<form data-f="salvar-pensamento">${cabeca('Pensamento')}
+      ${campoQuando(f)}
       <label class="rotulo">O que passou pela sua cabeça?<textarea class="campo" name="pensamento" rows="4" maxlength="1500" placeholder="Ex.: Eu nunca termino nada">${esc(f.pensamento)}</textarea></label>
       <label class="rotulo">O que você diria a um amigo que pensasse isso?<textarea class="campo" name="alternativa" rows="3" maxlength="1500" placeholder="Ex.: Você está cansado, e mesmo assim começou">${esc(f.alternativa)}</textarea></label>
       <p>Um pensamento não é um fato. Escrever ajuda a olhar para ele com mais distância.</p>
@@ -1338,7 +1405,7 @@ function entenderFala() {
   const f = rascunho, { pergunta, registro, pensamento, itens: l = [] } = Voz.pedir(f.texto, hoje, horaAgora(), alvosDaVoz());
   if (pergunta) { f.resposta = responder(pergunta); f.texto = f.aviso = ''; desenharFolha(); folha.scrollTop = 0; return; }
   if (registro) return abrirRegistroFalado(registro);
-  if (pensamento) { guardarRascunho('falar'); const d = doDiario(hoje), g = guardados[d.id] || d; abrirFolha({ ...g, pensamento: [g.pensamento, pensamento].filter(Boolean).join(' ').slice(0, 1500) }, true); return; }
+  if (pensamento) { guardarRascunho('falar'); const m = momentoAgora(), g = guardados[chaveTexto('diario', hoje, m)] || novoTexto('diario', hoje, m); abrirFolha({ ...g, pensamento: [g.pensamento, pensamento].filter(Boolean).join(' ').slice(0, 1500) }, true); return; }
   if (!l.length) { f.aviso = f.texto.trim() ? 'Não entendi. Tente algo como "comprar desodorante" ou "já tomei banho".' : 'Fale ou escreva o que você precisa.'; return desenharFolha(); }
   // Tudo passa pela conferência: a pessoa vê o que foi entendido e confirma.
   f.aviso = ''; f.itens = l.map(semRepetir); desenharFolha(); folha.scrollTop = 0;
@@ -1346,9 +1413,8 @@ function entenderFala() {
 /** "Registro da tarde: ansiedade 6": abre o registro do momento já marcado, para conferir e salvar. */
 function abrirRegistroFalado({ momento, texto }) {
   guardarRascunho('falar'); folha.close();
-  const m = momento || momentoAgora(), k = 'd:' + hoje + ':' + m, r = doDiario(hoje).momentos?.[m];
-  textoLido = r?.texto || '';
-  const f = guardados[k] || { id: k, tipo: 'registro', data: hoje, momento: m, notas: { ...(r?.notas || {}) }, texto: r?.texto || '', emCasa: m === 'noite' ? doDiario(hoje).emCasa || '' : '' };
+  const m = momento || momentoAgora(), f = guardados[chaveTexto('registro', hoje, m)] || novoTexto('registro', hoje, m);
+  textoLido = textoSalvo('registro', hoje, m)?.texto || '';
   abrirFolha(f, true);
   if (texto) entenderRegistro(texto, f.texto.trim());
 }
@@ -1668,10 +1734,8 @@ const ACOES = {
     desenharFolha();
   },
   descartar() { guardarRascunho('novo'); folha.close(); avisar('Rascunho descartado.'); },
-  registrar(id, b) {
-    const d = b?.dataset.dia || dia, k = 'd:' + d + ':' + id, r = doDiario(d).momentos?.[id]; textoLido = r?.texto || '';
-    abrirFolha(guardados[k] || { id: k, tipo: 'registro', data: d, momento: id, notas: r?.notas || {}, texto: r?.texto || '', emCasa: id === 'noite' ? doDiario(d).emCasa || '' : '' }, !!guardados[k]);
-  },
+  registrar(id, b) { const d = b?.dataset.dia || dia, [x, m] = id ? [d, id] : periodoSugerido('registro', d); abrirTexto('registro', x, m, b?.dataset.chave); },
+  periodoDoTexto(m) { trocarQuando(rascunho.data, m); folha.querySelector(`[data-a=periodoDoTexto][data-id="${m}"]`)?.focus({ preventScroll: true }); },
   cinco(id) {
     if (Regras.metasDoDia(estado, hoje).length >= 3) return avisar('Você já tem 3 metas hoje. Troque uma por esta, se fizer sentido.');
     avisar('Entrou nas metas de hoje.', gravar({ id: novoId('m'), tipo: 'meta', data: hoje, texto: ('5 minutos de: ' + dados.registros[id].nome).slice(0, 120), area: dados.registros[id].area || 'vida', feita: false, criada: Date.now() }));
@@ -1773,7 +1837,7 @@ const ACOES = {
   rota(id) { const d = doDiario(dia); gravar({ ...d, rota: d.rota === id ? '' : id }); },
   trava(id) { const d = doDiario(dia), t = d.travas || []; gravar({ ...d, travas: t.includes(id) ? t.filter((x) => x !== id) : [...t, id] }); },
   // O rascunho leva só os dois textos: o resto do dia vem sempre do que está salvo.
-  pensamento(_, b) { const d = doDiario(b?.dataset.dia || dia), g = guardados[d.id]; abrirFolha(g ? { ...d, pensamento: g.pensamento, alternativa: g.alternativa } : d, !!g); },
+  pensamento(id, b) { const d = b?.dataset.dia || dia, [x, m] = id ? [d, id] : periodoSugerido('diario', d); abrirTexto('diario', x, m, b?.dataset.chave); },
   tema(t) { if ((estado.ajustes.tema || '') !== t) gravar({ ...estado.ajustes, id: 'ajustes', tipo: 'ajustes', tema: t }); },
   mes() { abrirFolha({ id: 'mes', tipo: 'mes', mes: dia.slice(0, 7) }); },
   mudarMes(n) { const [a, m] = rascunho.mes.split('-').map(Number); rascunho.mes = new Date(Date.UTC(a, m - 1 + +n, 1)).toISOString().slice(0, 7); rascunho.sel = null; desenharFolha(); folha.querySelector(`[data-a=mudarMes][data-id="${n}"]`)?.focus(); },
@@ -1868,6 +1932,7 @@ document.addEventListener('change', (e) => {
     if (t.type === 'time' && !t.value && !t.dataset.campo) { t.value = atual.hora; return; } // o de trabalho vazio volta para o automático
     gravar({ ...estado.ajustes, id: 'ajustes', tipo: 'ajustes', [k]: t.type === 'time' ? { ...atual, [t.dataset.campo || 'hora']: t.value.slice(0, 5) } : { ...atual, ligado: t.checked } });
   } else if (t.name === 'onde') $('#f-antes-comp').hidden = t.value !== 'fora';
+  else if (t.id === 'f-dia-texto') { trocarQuando(t.value, rascunho.momento); $('#f-dia-texto').focus({ preventScroll: true }); }
   else if (t.id === 'f-tipo' || t.id === 'f-opcional') { lerFolha(); desenharFolha(); }
   if (t.id === 'f-hora' && t.value && $('#f-onde')) {
     // Só troca a marca: refazer a folha fecharia o seletor de hora do aparelho.
@@ -1953,17 +2018,25 @@ document.addEventListener('submit', async (e) => {
     folha.close(); avisar({ casa: 'Entendido: em casa, sem hora de sair.', fora: `Entendido: fora de casa, ${minutosTexto(antes)} para chegar.`, lembrete: 'Entendido: não ocupa o seu tempo.' }[onde]);
   } else if (qual === 'salvar-registro') {
     pararEscuta(true); lerFolha(); if (rascunho.texto !== textoLido && entenderRegistro()) return; // marcou algo agora: mostra antes de salvar
-    const r = rascunho;
-    if (!Object.keys(r.notas).length && !r.texto && !r.emCasa) { $('#f-erro').textContent = 'Marque ou escreva pelo menos uma coisa.'; return; }
-    const d = doDiario(r.data);
-    guardarRascunho(r.id); gravar({ ...d, ...(r.momento === 'noite' ? { emCasa: r.emCasa || '' } : {}), ...(Object.keys(r.notas).length || r.texto ? { momentos: { ...d.momentos, [r.momento]: { notas: r.notas, texto: r.texto, as: r.data === hoje ? horaAgora() : '' } } } : {}) });
+    const r = rascunho, noite = r.momento === 'noite', vazio = textoVazio(r), ja = jaNoLugar(r), mudou = mudouDeLugar(r);
+    if (vazio && !(noite && r.emCasa)) { $('#f-erro').textContent = 'Marque ou escreva pelo menos uma coisa.'; return; }
+    const d = doDiario(r.data), momentos = { ...d.momentos }, muda = [];
+    if (mudou && r.de.data === r.data) delete momentos[r.de.momento];
+    if (mudou && r.de.data !== r.data) { const o = doDiario(r.de.data), resto = { ...o.momentos }; delete resto[r.de.momento]; muda.push({ ...o, momentos: resto }); }
+    if (!vazio) momentos[r.momento] = { notas: { ...ja?.notas, ...r.notas }, texto: juntarTextos(ja?.texto, r.texto), as: r.data === hoje ? horaAgora() : '' };
+    guardarRascunho(r.id); if (ja) guardarRascunho(chaveTexto('registro', r.data, r.momento));
+    const volta = gravar(...muda, { ...d, ...(noite ? { emCasa: r.emCasa || '' } : {}), ...(vazio && !mudou ? {} : { momentos }) });
     const cedo = r.momento === 'noite' && r.data === hoje && Regras.manhaDoDia(estado, Regras.somar(hoje, 1));
-    folha.close(); avisar('Registro guardado.' + (r.emCasa === 'fora' ? ' O que só dá para fazer em casa não conta hoje à noite nem amanhã cedo.' : r.emCasa === 'volto' ? ' O que só dá para fazer em casa não conta hoje à noite.' : '') + (cedo && !cedo.fora ? ` Amanhã você levanta às ${cedo.acorda}.` : ''));
+    folha.close(); avisar(nomeDoTexto('registro', r.momento) + ' guardado.' + (!noite ? '' : r.emCasa === 'fora' ? ' O que só dá para fazer em casa não conta hoje à noite nem amanhã cedo.' : r.emCasa === 'volto' ? ' O que só dá para fazer em casa não conta hoje à noite.' : '') + (cedo && !cedo.fora ? ` Amanhã você levanta às ${cedo.acorda}.` : ''), mudou || ja ? volta : null);
   } else if (qual === 'nome-pdf') {
     lerFolha(); const nome = rascunho.nome.replace(/\s+/g, ' '); if (!nome) return;
     gravar({ ...estado.ajustes, id: 'ajustes', tipo: 'ajustes', nome }); rascunho = { ...rascunho, pedeNome: false }; montarPdf();
   } else if (qual === 'salvar-pensamento') {
-    lerFolha(); const { id, data, pensamento, alternativa } = rascunho; guardarRascunho(id); folha.close(); avisar('Pensamento guardado. Fica em Nível, no Diário.', gravar({ ...doDiario(data), pensamento, alternativa }));
+    lerFolha(); const f = rascunho, m = f.momento || 'dia', ja = f.momento ? jaNoLugar(f) : null, d = doDiario(f.data), p = { ...pensamentosDe(d) }, muda = [];
+    if (mudouDeLugar(f)) { if (f.de.data === f.data) delete p[f.de.momento]; else { const o = doDiario(f.de.data), resto = { ...pensamentosDe(o) }; delete resto[f.de.momento]; muda.push(comPensamentos(o, resto)); } }
+    if (textoVazio(f)) delete p[m]; else p[m] = { pensamento: juntarTextos(ja?.pensamento, f.pensamento), alternativa: juntarTextos(ja?.alternativa, f.alternativa) };
+    guardarRascunho(f.id); if (ja) guardarRascunho(chaveTexto('diario', f.data, m));
+    folha.close(); avisar(nomeDoTexto('diario', f.momento) + ' guardado. Fica em Nível, no Diário.', gravar(...muda, comPensamentos(d, p)));
   } else if (qual === 'salvar') {
     lerFolha(); const i = rascunho;
     const erro = !i.nome ? 'Dê um nome.' : i.repete.tipo === 'semanal' && !i.repete.dias.length ? 'Escolha pelo menos um dia da semana.'

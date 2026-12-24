@@ -277,6 +277,10 @@ h2 span { font: 500 14px/1.4 var(--texto); text-transform: none; color: var(--fr
 .botao.com-icone { display: flex; align-items: center; justify-content: center; gap: 8px; } .botao.com-icone svg { width: 20px; height: 20px; }
 .previas { display: grid; gap: 10px; margin: 10px 0; } .previas img { width: 100%; border-radius: 8px; border: 1px solid var(--linha); background: #fff; }
 
+/* Diário: escrever e dizer de quando é. */
+.escrever { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; } .escrever .botao { padding-inline: 6px; }
+.quando { display: grid; gap: 8px; margin-bottom: 12px; } .quando .legenda:empty { display: none; }
+
 /* O mês: abre pelo nome do dia. A cor sobe conforme o que foi feito. */
 .titulo h1 button { display: flex; align-items: center; gap: 4px; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; } .titulo h1 svg { width: 26px; height: 26px; transform: rotate(90deg); stroke-width: 2.6; opacity: .7; }
 .cabeca h2 small { margin-left: 8px; font: 500 16px/1 var(--texto); text-transform: none; color: var(--fraca); }
