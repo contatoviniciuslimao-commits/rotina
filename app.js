@@ -211,12 +211,21 @@ async function carregarFontes() {
 }
 
 // ---------- telas ----------
+// ---------- tema ----------
+const TEMAS = [['', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']], COR_DO_TEMA = { claro: '#f3f3ed', escuro: '#171817' };
+/** Vai com os dados da pessoa; a cópia no aparelho evita piscar na outra cor ao abrir. */
+function aplicarTema() {
+  const t = COR_DO_TEMA[estado.ajustes.tema] ? estado.ajustes.tema : '', raiz = document.documentElement;
+  if ((raiz.dataset.tema || '') !== t) { if (t) raiz.dataset.tema = t; else delete raiz.dataset.tema; }
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = COR_DO_TEMA[t || (m.media.includes('dark') ? 'escuro' : 'claro')]; });
+  try { if (t) localStorage.setItem('rotina:tema', t); else localStorage.removeItem('rotina:tema'); } catch { /* vale só agora */ }
+}
 let redesenhar = false;
 /** Atualização vinda de fora espera a pessoa terminar de digitar. */
 function desenhar(deFora) {
   const ativo = document.activeElement;
   if (deFora && ativo?.matches('main input:not([type=checkbox])')) { redesenhar = true; return; }
-  redesenhar = false;
+  redesenhar = false; aplicarTema();
   const foco = ativo?.closest('main') && (ativo.id ? '#' + ativo.id : ativo.dataset.a && `[data-a="${ativo.dataset.a}"][data-id="${ativo.dataset.id || ''}"]`);
   const entrar = API && !dados.chave;
   const tela = $('#tela');
@@ -985,6 +994,7 @@ function resumoTrabalho() {
 function telaAjustes() {
   const n = dados.pendentes.length, proxTrab = [0, 1, 2, 3, 4, 5, 6].map((k) => Regras.somar(hoje, k)).find((d) => Regras.trabalha(estado, d));
   return `<section class="simples">${topo(hoje)}<h1>Ajustes</h1>
+    <h2>Tema</h2><div class="segmento" role="group" aria-label="Tema do app">${TEMAS.map(([k, t]) => `<button type="button" data-a="tema" data-id="${k}" aria-pressed="${(estado.ajustes.tema || '') === k}">${t}</button>`).join('')}</div>${estado.ajustes.tema ? '' : '<p class="nota">No automático, o app segue o claro ou escuro do aparelho.</p>'}
     <h2>Notificações</h2><div class="carta caixa">${caixaNotificacoes()}</div>
     <h2>Avisos do dia</h2><div class="carta caixa">${Object.entries(AVISOS).map(([k, [t, s, h]]) => { const a = estado.ajustes[k] || { ligado: false, hora: h }; return `<div><label class="chave"><span>${t}<small>${s}</small></span><input type="checkbox" role="switch" id="av-${k}" data-aviso="${k}"${a.ligado ? ' checked' : ''}></label>${a.ligado ? `<input class="campo" type="time" id="hr-${k}" data-aviso="${k}" aria-label="Horário: ${t}" value="${a.hora}" required>${k !== 'almoco' && proxTrab ? `<label class="rotulo hora-trab">Nos dias de trabalho<input class="campo" type="time" id="hr-${k}-trab" data-aviso="${k}" data-campo="horaTrab" value="${Regras[k === 'manha' ? 'horaManha' : 'horaNoite'](estado, proxTrab)}"></label>` : ''}` : ''}</div>`; }).join('')}</div>
     <h2>Trabalho</h2><div class="carta caixa">${resumoTrabalho()}${Regras.temTrabalho(estado) ? `<button type="button" class="botao leve" data-a="manhaTrab">${estado.ajustes.manhaTrab ? 'Ajustar a manhã antes do trabalho' : 'Montar a manhã antes do trabalho'}</button><button type="button" class="botao leve" data-a="noiteTrab">${estado.ajustes.noiteTrab ? 'Ajustar a noite depois do trabalho' : 'Montar a noite depois do trabalho'}</button>` : ''}${proxTrab && Regras.expediente(estado, proxTrab).sair ? `<label class="chave"><span>Avisos de saída<small>${30 + Regras.adianto(estado, hoje)} e ${10 + Regras.adianto(estado, hoje)} minutos antes de sair</small></span><input type="checkbox" role="switch" id="av-saida" data-aviso="saida"${(estado.ajustes.saida || { ligado: true }).ligado ? ' checked' : ''}></label>` : ''}<button type="button" class="botao leve" data-a="trabalho">${Regras.temTrabalho(estado) ? 'Mudar' : 'Contar meus horários'}</button></div>
@@ -1764,6 +1774,7 @@ const ACOES = {
   trava(id) { const d = doDiario(dia), t = d.travas || []; gravar({ ...d, travas: t.includes(id) ? t.filter((x) => x !== id) : [...t, id] }); },
   // O rascunho leva só os dois textos: o resto do dia vem sempre do que está salvo.
   pensamento(_, b) { const d = doDiario(b?.dataset.dia || dia), g = guardados[d.id]; abrirFolha(g ? { ...d, pensamento: g.pensamento, alternativa: g.alternativa } : d, !!g); },
+  tema(t) { if ((estado.ajustes.tema || '') !== t) gravar({ ...estado.ajustes, id: 'ajustes', tipo: 'ajustes', tema: t }); },
   mes() { abrirFolha({ id: 'mes', tipo: 'mes', mes: dia.slice(0, 7) }); },
   mudarMes(n) { const [a, m] = rascunho.mes.split('-').map(Number); rascunho.mes = new Date(Date.UTC(a, m - 1 + +n, 1)).toISOString().slice(0, 7); rascunho.sel = null; desenharFolha(); folha.querySelector(`[data-a=mudarMes][data-id="${n}"]`)?.focus(); },
   verDia(id) { rascunho.sel = id; desenharFolha(); folha.querySelector(`.mes [data-id="${id}"]`)?.focus({ preventScroll: true }); folha.querySelector('.resumo-mes')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
