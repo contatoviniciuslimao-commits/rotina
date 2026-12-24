@@ -773,19 +773,36 @@ function marcadosNoDia(d) {
     ...Regras.compromissos(estado, d).map((x) => ({ q: 'compromisso', nome: x.t, sub: x.h || 'O dia todo' })),
     ...estado.itens.filter((i) => i.categoria === 'tarefa' && !i.emEspera && (i.data || i.repete.tipo !== 'nunca') && Regras.ocorre(i, d) && !Regras.feito(estado, i, d)).map((i) => ({ q: 'tarefa', nome: i.nome, sub: i.hora || 'Tarefa' }))];
 }
+/** O dia tocado no mês, em poucas linhas: o que foi feito, o que faltou ou o que está no plano. */
+function resumoDoMes(d) {
+  const h = horaAgora(), futuro = d > hoje, p = Regras.placar(estado, d, hoje, h), xp = futuro ? null : Regras.jogo(estado, hoje).dias.find((x) => x.data === d), notas = futuro ? null : estado.diario.get(d)?.medias;
+  const l = Regras.linhasDoDia(estado, d, hoje, h).filter((x) => x.conta && !(futuro && x.itens[0]?.categoria === 'tarefa')).map((x) => [(x.itens.length === 1 ? x.itens[0].nome : x.passo?.nome) || 'Escovar os dentes', x.ok]);
+  const des = estado.itens.find((i) => i.id === Regras.DESENHO && Regras.ocorre(i, d));
+  const tudo = [...(des ? [[des.nome, !!Regras.feito(estado, des, d)]] : []), ...l, ...Regras.metasDoDia(estado, d).map((m) => [m.texto, !!m.feita])];
+  const nomes = (t, ok) => { const c = new Map(); for (const [x, y] of tudo) if (y === ok) c.set(x, (c.get(x) || 0) + 1); const n = [...c].map(([x, k]) => (k > 1 ? `${x} (${k} vezes)` : x)); return n.length ? `<div><dt>${t}</dt><dd>${esc(n.slice(0, 5).join(', '))}${n.length > 5 ? ` e mais ${n.length - 5}` : ''}</dd></div>` : ''; };
+  const sinto = Object.entries(Regras.MEDIDAS).filter(([k]) => notas?.[k] != null).map(([k, t]) => `${t} ${String(Math.round(notas[k] * 10) / 10).replace('.', ',')}`).join(', ');
+  const marcados = marcadosNoDia(d).filter((x) => futuro || x.q !== 'tarefa'), escritos = futuro ? 0 : escritosDoDia(d).length, semUso = !futuro && !xp, // antes do primeiro registro não há o que cobrar
+     saldo = xp ? xp.ganho - xp.perda : 0;
+  const partes = `${marcados.length ? `<ul>${marcados.map((x) => `<li><u class="m-${x.q}"></u><b>${esc(x.nome)}</b><small>${esc(x.sub)}</small></li>`).join('')}</ul>` : ''}<dl>${futuro ? nomes('No plano', false) : nomes('Feito', true) + nomes(d === hoje ? 'Falta' : 'Não feito', false)}${sinto ? `<div><dt>Como você se sentiu</dt><dd>${sinto}</dd></div>` : ''}${escritos ? `<div><dt>Diário</dt><dd>${escritos} ${escritos === 1 ? 'texto ou registro' : 'textos e registros'}</dd></div>` : ''}</dl>`;
+  return `<section class="resumo-mes" aria-live="polite"><h3>${maiuscula(DIAS[Regras.diaSemana(d)])}, ${+d.slice(8)} de ${MESES[+d.slice(5, 7) - 1]}${d === hoje ? '<small>Hoje</small>' : ''}</h3>
+    ${!futuro && !semUso && p.total ? `<p class="conta-mes"><b>${p.feitos} de ${p.total}</b>${saldo ? `<span>${saldo > 0 ? '+' : '−'}${Math.abs(saldo)} XP</span>` : ''}</p><i class="barra" style="--p:${pct(p.parte / p.total)}"></i>` : ''}
+    ${semUso ? '<p class="legenda">Você ainda não usava o app neste dia.</p>' : tudo.length || marcados.length || sinto || escritos ? partes : '<p class="legenda">Nada marcado neste dia.</p>'}
+    <button type="button" class="botao" data-a="irDia" data-id="${d}">Ir para este dia</button></section>`;
+}
 /** O mês inteiro: quanto foi feito em cada dia, e o que já está marcado. */
 function folhaMes(f) {
   const [ano, m] = f.mes.split('-').map(Number), n = new Date(Date.UTC(ano, m, 0)).getUTCDate(), dias = Array.from({ length: n }, (_, k) => `${f.mes}-${String(k + 1).padStart(2, '0')}`), h = horaAgora(), marcados = new Map(dias.map((d) => [d, marcadosNoDia(d)]));
   const casa = (d) => {
     const p = d <= hoje ? Regras.placar(estado, d, hoje, h) : null, t = p?.total ? p.parte / p.total : 0, l = marcados.get(d), tipos = [...new Set(l.map((x) => x.q))];
-    return `<button type="button" data-a="irDia" data-id="${d}"${d === hoje ? ' aria-current="date"' : ''} aria-pressed="${d === dia}" class="${d > hoje ? 'futuro' : ''}" aria-label="${DIAS[Regras.diaSemana(d)]}, ${dataCurta(d)}${p?.total ? `: ${p.feitos} de ${p.total} feitos` : ''}${l.length ? `, ${l.length} ${l.length === 1 ? 'marcado' : 'marcados'}` : ''}"><i style="--p:${pct(t)}"></i><b>${+d.slice(8)}</b><span>${tipos.map((q) => `<u class="m-${q}"></u>`).join('')}</span></button>`;
+    return `<button type="button" data-a="verDia" data-id="${d}"${d === hoje ? ' aria-current="date"' : ''} aria-pressed="${d === (f.sel || dia)}" class="${d > hoje ? 'futuro' : ''}" aria-label="${DIAS[Regras.diaSemana(d)]}, ${dataCurta(d)}${p?.total ? `: ${p.feitos} de ${p.total} feitos` : ''}${l.length ? `, ${l.length} ${l.length === 1 ? 'marcado' : 'marcados'}` : ''}"><i style="--p:${pct(t)}"></i><b>${+d.slice(8)}</b><span>${tipos.map((q) => `<u class="m-${q}"></u>`).join('')}</span></button>`;
   };
   const adiante = dias.filter((d) => d >= hoje).flatMap((d) => marcados.get(d).map((x) => [d, x]));
   return `<form>${cabeca(`${maiuscula(MESES[m - 1])}<small>${ano}</small>`)}
     <div class="semanas"><button type="button" data-a="mudarMes" data-id="-1" aria-label="Mês anterior">${svg('antes')}</button>${f.mes === hoje.slice(0, 7) && dia === hoje ? '<span></span>' : `<button type="button" class="hoje-mes" data-a="irDia" data-id="${hoje}">Ir para hoje</button>`}<button type="button" data-a="mudarMes" data-id="1" aria-label="Próximo mês">${svg('depois')}</button></div>
     <div class="mes">${LETRAS.map((x) => `<em aria-hidden="true">${x}</em>`).join('')}${'<s></s>'.repeat(Regras.diaSemana(dias[0]))}${dias.map(casa).join('')}</div>
+    ${f.sel ? resumoDoMes(f.sel) : ''}
     <p class="legenda chave-mes"><span><i></i>Quanto você fez</span><span><u class="m-compromisso"></u>Compromisso</span><span><u class="m-tarefa"></u>Tarefa</span><span><u class="m-feriado"></u>Feriado</span></p>
-    ${adiante.length ? `<h3>Marcado daqui para a frente</h3>${carta(adiante.slice(0, 12).map(([d, x]) => `<button type="button" class="linha marcado" data-a="irDia" data-id="${d}"><strong>${+d.slice(8)}<small>${CURTOS[Regras.diaSemana(d)]}</small></strong><span><b>${esc(x.nome)}</b><small>${esc(x.sub)}</small></span><u class="m-${x.q}"></u></button>`))}` : ''}</form>`;
+    ${adiante.length ? `<h3>Marcado daqui para a frente</h3>${carta(adiante.slice(0, 12).map(([d, x]) => `<button type="button" class="linha marcado" data-a="verDia" data-id="${d}"><strong>${+d.slice(8)}<small>${CURTOS[Regras.diaSemana(d)]}</small></strong><span><b>${esc(x.nome)}</b><small>${esc(x.sub)}</small></span><u class="m-${x.q}"></u></button>`))}` : ''}</form>`;
 }
 function telaHoje() {
   const n = Regras.num(dia), inicio = Regras.texto(n - Regras.diaSemana(dia));
@@ -1748,7 +1765,8 @@ const ACOES = {
   // O rascunho leva só os dois textos: o resto do dia vem sempre do que está salvo.
   pensamento(_, b) { const d = doDiario(b?.dataset.dia || dia), g = guardados[d.id]; abrirFolha(g ? { ...d, pensamento: g.pensamento, alternativa: g.alternativa } : d, !!g); },
   mes() { abrirFolha({ id: 'mes', tipo: 'mes', mes: dia.slice(0, 7) }); },
-  mudarMes(n) { const [a, m] = rascunho.mes.split('-').map(Number); rascunho.mes = new Date(Date.UTC(a, m - 1 + +n, 1)).toISOString().slice(0, 7); desenharFolha(); folha.querySelector(`[data-a=mudarMes][data-id="${n}"]`)?.focus(); },
+  mudarMes(n) { const [a, m] = rascunho.mes.split('-').map(Number); rascunho.mes = new Date(Date.UTC(a, m - 1 + +n, 1)).toISOString().slice(0, 7); rascunho.sel = null; desenharFolha(); folha.querySelector(`[data-a=mudarMes][data-id="${n}"]`)?.focus(); },
+  verDia(id) { rascunho.sel = id; desenharFolha(); folha.querySelector(`.mes [data-id="${id}"]`)?.focus({ preventScroll: true }); folha.querySelector('.resumo-mes')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   irDia(id) { folha.close(); aba = 'hoje'; dia = id; periodo = null; desenhar(); scrollTo(0, 0); },
   exportarPdf() { abrirFolha({ id: 'pdf', tipo: 'pdf', nome: estado.ajustes.nome || '', pedeNome: !estado.ajustes.nome }); if (estado.ajustes.nome) montarPdf(); },
   nomePdf() { rascunho = { ...rascunho, pronto: false, pedeNome: true, nome: estado.ajustes.nome || '' }; desenharFolha(); },
