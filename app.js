@@ -15,6 +15,7 @@ Object.assign(ICONE, {
   agua: '<path d="M12 3.500c3.600 4.200 6 7.300 6 10.500a6 6 0 0 1-12 0c0-3.200 2.400-6.300 6-10.500z"/>', movimento: '<path d="M6.500 7v10M17.500 7v10M3.500 9.500v5M20.500 9.500v5M6.500 12h11"/>', casa: '<path d="M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-5h4v5"/>', cama: '<path d="M3 19V6M3 16h18M21 19v-6a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="12" r="1.500"/>',
   estudo: '<path d="M12 6.500C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v13"/>', desenho: '<path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19zM14 6.500L17.500 10"/>', outros: '<circle cx="12" cy="12" r="8"/><path d="M8.500 12.200l2.500 2.500 4.500-5"/>', sair: '<path d="M5 8h14v11H5zM9 8V6a3 3 0 0 1 6 0v2"/>',
   metas: '<path d="M6 21V4M6 5h11l-2 3.500 2 3.500H6"/>', lembrete: '<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 21h4"/>', registro: '<path d="M5 5h14v11h-8l-4 4v-4H5zM9 9.500h6M9 12.500h4"/>', ideia: '<path d="M9 17.500h6M10 21h4M8.500 14.500a6 6 0 1 1 7 0c-.6.500-.8 1.200-.8 3H9.300c0-1.800-.2-2.500-.8-3z"/>',
+  exportar: '<path d="M12 15V4M8 7.500L12 3.500l4 4M7 11H5v9.500h14V11h-2"/>',
   sol: '<circle cx="12" cy="12" r="3.500"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', tarde: '<path d="M3 18h18M6 14a6 6 0 0 1 12 0M12 3v2.500M4.500 7.500L6 9M19.500 7.500L18 9M8 21h8"/>', relogio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>',
 });
 const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONE[n]}</svg>`;
@@ -423,6 +424,7 @@ function telaDiario() {
   const dias = [...new Set([...estado.diario.keys(), ...naoSalvos().map(([, f]) => f.data)])].sort().reverse().map((d) => [d, escritosDoDia(d)]).filter(([, l]) => l.length), n = dias.reduce((s, [, l]) => s + l.length, 0);
   return `<section class="simples">${topo(hoje)}<h1>Diário</h1>${alternar()}<p class="nota">${n ? `${n} ${n === 1 ? 'texto seu' : 'textos seus'}, do mais novo ao mais antigo. Toque para abrir ou corrigir.` : ''}</p>
     <button type="button" class="botao leve largo" data-a="pensamento" data-dia="${hoje}">${doDiario(hoje).pensamento ? 'Continuar o pensamento de hoje' : 'Anotar um pensamento'}</button>
+    ${n ? botaoPdf('Exportar a semana em PDF') : ''}
     ${dias.slice(0, diasNoDiario).map(([d, l]) => `<h2>${maiuscula(DIAS[Regras.diaSemana(d)])}<span>${dataCurta(d)}</span></h2>${carta(l)}`).join('') || '<div class="carta"><p class="vazio">Você ainda não escreveu nada. Os registros da manhã, da tarde e da noite aparecem aqui.</p></div>'}
     ${dias.length > diasNoDiario ? '<button type="button" class="mais-um" data-a="maisDiario">Ver dias mais antigos</button>' : ''}</section>`;
 }
@@ -671,6 +673,26 @@ function sugestaoDeHoje() {
   const s = Regras.sugestoes(estado, hoje).find((x) => x.tipo !== 'avancar' && (x.tipo !== 'encaixe' || !Regras.trabalha(estado, hoje)));
   return s || null;
 }
+// ---------- relatório em PDF ----------
+let pdfPronto = null;
+const botaoPdf = (texto) => `<button type="button" class="botao leve largo com-icone" data-a="exportarPdf">${svg('exportar')}${texto}</button>`;
+function folhaPdf(f) {
+  if (!f.pronto && !f.erro) return `<form data-f="nome-pdf">${cabeca('Relatório em PDF')}${f.pedeNome ? `<label class="rotulo">Seu nome no relatório<input class="campo" name="nome" maxlength="80" required autocomplete="name" value="${esc(f.nome)}"></label><div class="rodape"><button class="botao">Continuar</button></div>` : '<p role="status">Montando as páginas…</p>'}</form>`;
+  if (f.erro) return `<form>${cabeca('Relatório em PDF')}<p class="erro" role="alert">${esc(f.erro)}</p><div class="rodape"><button type="button" class="botao" data-a="exportarPdf">Tentar de novo</button></div></form>`;
+  return `<form>${cabeca('Relatório em PDF')}<p>${esc(pdfPronto.periodo)}. Confira antes de enviar: ele leva o que você escreveu.</p>
+    <div class="previas">${pdfPronto.previas.map((u, k) => `<img src="${u}" alt="Página ${k + 1} de ${pdfPronto.previas.length}">`).join('')}</div>
+    <button type="button" class="trocar" data-a="nomePdf">Mudar o nome no relatório</button>
+    <div class="rodape"><button type="button" class="botao" data-a="enviarPdf">${navigator.canShare?.({ files: [pdfPronto.arquivo] }) ? 'Compartilhar ou salvar' : 'Baixar o PDF'}</button></div></form>`;
+}
+async function montarPdf() {
+  const f = rascunho; desenharFolha();
+  try {
+    await new Promise((ok) => setTimeout(ok, 60)); // deixa o "Montando" aparecer
+    pdfPronto?.previas.forEach((u) => URL.revokeObjectURL(u));
+    pdfPronto = await Pdf.relatorio({ estado, hoje, fim: Regras.somar(hoje, -1 - 7 * semanaRel), nome: estado.ajustes.nome || '', travas: TRAVAS }); f.pronto = true;
+  } catch { f.erro = 'Não consegui montar o PDF agora.'; }
+  if (rascunho === f && folha.open) { desenharFolha(); folha.scrollTop = 0; }
+}
 function telaRelatorio() {
   const fim = Regras.somar(hoje, -1 - 7 * semanaRel), r = Regras.relatorio(estado, fim), t = r.total ? r.feitos / r.total : 0, a = r.antes.total ? r.antes.feitos / r.antes.total : null;
   const atual = !semanaRel, dif = a === null ? 0 : Math.round((t - a) * 100), prim = r.funcionou[0], trava = r.travas[0];
@@ -680,6 +702,7 @@ function telaRelatorio() {
   const item = (x) => `<div class="linha extrato"><b>${esc(x.item.nome)}</b><span class="hora">${x.feitos}/${x.total}</span></div>`;
   return `<section class="simples">${topo(hoje)}<h1 class="menor">Relatório</h1>${alternar()}
     <div class="semanas"><button type="button" data-a="semana" data-id="1" aria-label="Semana anterior"${semanaRel > 7 ? ' disabled' : ''}>${svg('antes')}</button><span>${dataCurta(r.inicio)} a ${dataCurta(r.fim)}</span><button type="button" data-a="semana" data-id="-1" aria-label="Próxima semana"${atual ? ' disabled' : ''}>${svg('depois')}</button></div>
+    ${r.total || r.diarios.length ? botaoPdf('Exportar em PDF') : ''}
     ${r.total ? `<div class="painel nivel"><h2>Você fez<strong>${r.feitos} de ${r.total}</strong></h2><i class="barra" style="--p:${t * 100}%"></i>
       <p>${a === null ? 'Esta é a sua primeira semana com dados.' : Math.abs(dif) < 5 ? 'Um ritmo parecido com o da semana anterior.' : dif > 0 ? `Subiu ${dif} pontos em relação à semana anterior.` : `Caiu ${-dif} pontos em relação à semana anterior. Acontece; o que importa é o próximo passo.`}</p>
 </div>` : '<div class="carta"><p class="vazio">Nada registrado nesta semana.</p></div>'}
@@ -742,6 +765,28 @@ const linhaDoDia = (x) => ({ passo: linhaPasso, dentes: linhaDentes, registro: l
 const PERIODOS = [['Manhã', 'da manhã', 'a manhã'], ['Tarde', 'da tarde', 'a tarde'], ['Noite', 'da noite', 'a noite']];
 /** O período escolhido nas abas. Sem escolha, vale o de agora. */
 let periodo = null;
+// ---------- o mês ----------
+/** O que está marcado em um dia: feriado, compromissos do iCloud e tarefas com data em aberto. */
+function marcadosNoDia(d) {
+  const fer = Regras.feriado(estado, d);
+  return [...(fer ? [{ q: 'feriado', nome: fer.nome, sub: fer.facultativo ? 'Ponto facultativo' : 'Feriado' }] : []),
+    ...Regras.compromissos(estado, d).map((x) => ({ q: 'compromisso', nome: x.t, sub: x.h || 'O dia todo' })),
+    ...estado.itens.filter((i) => i.categoria === 'tarefa' && !i.emEspera && (i.data || i.repete.tipo !== 'nunca') && Regras.ocorre(i, d) && !Regras.feito(estado, i, d)).map((i) => ({ q: 'tarefa', nome: i.nome, sub: i.hora || 'Tarefa' }))];
+}
+/** O mês inteiro: quanto foi feito em cada dia, e o que já está marcado. */
+function folhaMes(f) {
+  const [ano, m] = f.mes.split('-').map(Number), n = new Date(Date.UTC(ano, m, 0)).getUTCDate(), dias = Array.from({ length: n }, (_, k) => `${f.mes}-${String(k + 1).padStart(2, '0')}`), h = horaAgora(), marcados = new Map(dias.map((d) => [d, marcadosNoDia(d)]));
+  const casa = (d) => {
+    const p = d <= hoje ? Regras.placar(estado, d, hoje, h) : null, t = p?.total ? p.parte / p.total : 0, l = marcados.get(d), tipos = [...new Set(l.map((x) => x.q))];
+    return `<button type="button" data-a="irDia" data-id="${d}"${d === hoje ? ' aria-current="date"' : ''} aria-pressed="${d === dia}" class="${d > hoje ? 'futuro' : ''}" aria-label="${DIAS[Regras.diaSemana(d)]}, ${dataCurta(d)}${p?.total ? `: ${p.feitos} de ${p.total} feitos` : ''}${l.length ? `, ${l.length} ${l.length === 1 ? 'marcado' : 'marcados'}` : ''}"><i style="--p:${pct(t)}"></i><b>${+d.slice(8)}</b><span>${tipos.map((q) => `<u class="m-${q}"></u>`).join('')}</span></button>`;
+  };
+  const adiante = dias.filter((d) => d >= hoje).flatMap((d) => marcados.get(d).map((x) => [d, x]));
+  return `<form>${cabeca(`${maiuscula(MESES[m - 1])}<small>${ano}</small>`)}
+    <div class="semanas"><button type="button" data-a="mudarMes" data-id="-1" aria-label="Mês anterior">${svg('antes')}</button>${f.mes === hoje.slice(0, 7) && dia === hoje ? '<span></span>' : `<button type="button" class="hoje-mes" data-a="irDia" data-id="${hoje}">Ir para hoje</button>`}<button type="button" data-a="mudarMes" data-id="1" aria-label="Próximo mês">${svg('depois')}</button></div>
+    <div class="mes">${LETRAS.map((x) => `<em aria-hidden="true">${x}</em>`).join('')}${'<s></s>'.repeat(Regras.diaSemana(dias[0]))}${dias.map(casa).join('')}</div>
+    <p class="legenda chave-mes"><span><i></i>Quanto você fez</span><span><u class="m-compromisso"></u>Compromisso</span><span><u class="m-tarefa"></u>Tarefa</span><span><u class="m-feriado"></u>Feriado</span></p>
+    ${adiante.length ? `<h3>Marcado daqui para a frente</h3>${carta(adiante.slice(0, 12).map(([d, x]) => `<button type="button" class="linha marcado" data-a="irDia" data-id="${d}"><strong>${+d.slice(8)}<small>${CURTOS[Regras.diaSemana(d)]}</small></strong><span><b>${esc(x.nome)}</b><small>${esc(x.sub)}</small></span><u class="m-${x.q}"></u></button>`))}` : ''}</form>`;
+}
 function telaHoje() {
   const n = Regras.num(dia), inicio = Regras.texto(n - Regras.diaSemana(dia));
   const semana = [0, 1, 2, 3, 4, 5, 6].map((k) => {
@@ -769,7 +814,7 @@ function telaHoje() {
     ${topo(dia, `${dia !== hoje ? '<button type="button" class="voltar" data-a="dia" data-id="' + hoje + '">Hoje</button>' : ''}
       <button type="button" data-a="dia" data-id="${Regras.somar(dia, -7)}" aria-label="Semana anterior">${svg('antes')}</button>
       <button type="button" data-a="dia" data-id="${Regras.somar(dia, 7)}" aria-label="Próxima semana">${svg('depois')}</button>`)}
-    <div class="titulo"><h1>${nome}</h1>${miniPersonagem(j)}</div>
+    <div class="titulo"><h1><button type="button" data-a="mes" aria-haspopup="dialog" aria-label="${nome}. Ver o mês">${nome}${svg('depois')}</button></h1>${miniPersonagem(j)}</div>
     <div class="painel"><button type="button" class="faixa" data-a="aba" data-id="nivel"><b>Nível ${j.nivel}</b><span>${dia === hoje && ontemXp?.perda ? `Ontem: −${ontemXp.perda}` : j.titulo}</span><span>${j.noNivel} de ${j.custo} XP</span>${barra(j)}</button>
     <div class="semana">${semana}</div>
     ${missaoDesenho()}
@@ -950,7 +995,7 @@ function guardarRascunho(chave, f) {
 function fecharFolha() {
   pararEscuta(true);
   const f = rascunho, chave = f.id || 'novo';
-  if (['hora', 'minutos', 'menor', 'paginas'].includes(f.tipo) || f.troca !== undefined) return folha.close(); // ajuste rápido: fechar é desistir, sem rascunho
+  if (['hora', 'minutos', 'menor', 'paginas', 'pdf', 'mes'].includes(f.tipo) || f.troca !== undefined) return folha.close(); // ajuste rápido: fechar é desistir, sem rascunho
   lerFolha(); folha.close();
   if (!(f.nome || f.texto || f.pensamento || f.alternativa || f.rotas || f.passos || f.emCasa || Object.keys(f.notas || {}).length) || JSON.stringify(f) === inicial) { if (retomado) guardarRascunho(chave); return; }
   guardarRascunho(chave, structuredClone(f));
@@ -1022,6 +1067,8 @@ function desenharFolha() {
     return;
   }
   if (f.tipo === 'falar') { folha.innerHTML = folhaFalar(f); return; }
+  if (f.tipo === 'pdf') { folha.innerHTML = folhaPdf(f); return; }
+  if (f.tipo === 'mes') { folha.innerHTML = folhaMes(f); return; }
   if (f.tipo === 'hora') { folha.innerHTML = folhaHora(f); return; }
   if (f.tipo === 'minutos') { folha.innerHTML = folhaMinutos(f); return; }
   if (f.tipo === 'trabalho') {
@@ -1127,6 +1174,8 @@ const ondeTexto = (p) => (p === undefined ? 'O app põe onde você costuma fazer
 /** Passa o que está nos campos para o rascunho. */
 function lerFolha() {
   const d = new FormData(folha.querySelector('form')), f = rascunho;
+  if (f.tipo === 'mes') return;
+  if (f.tipo === 'pdf') { if (d.has('nome')) f.nome = d.get('nome').trim(); return; }
   if (f.tipo === 'falar') {
     if (d.has('texto')) f.texto = d.get('texto');
     if (f.itens) f.itens = f.itens.map((x, k) => (x.acao ? { ...x, alvo: d.get('v-alvo-' + k) ?? x.alvo, hora: d.get('v-hora-' + k)?.slice(0, 5) ?? x.hora, data: d.get('v-data-' + k) ?? x.data, ate: d.get('v-ate-' + k) ?? x.ate, vale: d.get('v-vale-' + k) ?? x.vale, n: d.has('v-n-' + k) ? Math.min(999, Math.max(0, Math.round(+d.get('v-n-' + k)) || 0)) : x.n, periodo: d.has('v-per-' + k) ? +d.get('v-per-' + k) : x.periodo } : { ...x, nome: d.get('v-nome-' + k).trim(), tipo: d.get('v-tipo-' + k), hora: (d.get('v-hora-' + k) ?? x.hora).slice(0, 5), ...(d.has('v-fez-' + k) ? { feito: { ...x.feito, hora: d.get('v-fez-' + k).slice(0, 5), semHora: !d.get('v-fez-' + k) } } : {}), data: d.get('v-data-' + k) ?? x.data, periodo: d.has('v-per-' + k) ? (d.get('v-per-' + k) === '' ? undefined : +d.get('v-per-' + k)) : x.periodo }));
@@ -1698,6 +1747,19 @@ const ACOES = {
   trava(id) { const d = doDiario(dia), t = d.travas || []; gravar({ ...d, travas: t.includes(id) ? t.filter((x) => x !== id) : [...t, id] }); },
   // O rascunho leva só os dois textos: o resto do dia vem sempre do que está salvo.
   pensamento(_, b) { const d = doDiario(b?.dataset.dia || dia), g = guardados[d.id]; abrirFolha(g ? { ...d, pensamento: g.pensamento, alternativa: g.alternativa } : d, !!g); },
+  mes() { abrirFolha({ id: 'mes', tipo: 'mes', mes: dia.slice(0, 7) }); },
+  mudarMes(n) { const [a, m] = rascunho.mes.split('-').map(Number); rascunho.mes = new Date(Date.UTC(a, m - 1 + +n, 1)).toISOString().slice(0, 7); desenharFolha(); folha.querySelector(`[data-a=mudarMes][data-id="${n}"]`)?.focus(); },
+  irDia(id) { folha.close(); aba = 'hoje'; dia = id; periodo = null; desenhar(); scrollTo(0, 0); },
+  exportarPdf() { abrirFolha({ id: 'pdf', tipo: 'pdf', nome: estado.ajustes.nome || '', pedeNome: !estado.ajustes.nome }); if (estado.ajustes.nome) montarPdf(); },
+  nomePdf() { rascunho = { ...rascunho, pronto: false, pedeNome: true, nome: estado.ajustes.nome || '' }; desenharFolha(); },
+  async enviarPdf() {
+    const a = pdfPronto?.arquivo; if (!a) return;
+    if (navigator.canShare?.({ files: [a] })) {
+      try { await navigator.share({ files: [a] }); } catch (e) { if (e.name !== 'AbortError') avisar('Não abriu o Compartilhar. Toque de novo.'); }
+      return;
+    }
+    const l = document.createElement('a'), u = URL.createObjectURL(a); l.href = u; l.download = a.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  },
   maisDiario() { diasNoDiario += 30; desenhar(); },
   semana(id) { semanaRel = Math.max(0, semanaRel + +id); desenhar(); },
   aceitar(id) {
@@ -1868,6 +1930,9 @@ document.addEventListener('submit', async (e) => {
     guardarRascunho(r.id); gravar({ ...d, ...(r.momento === 'noite' ? { emCasa: r.emCasa || '' } : {}), ...(Object.keys(r.notas).length || r.texto ? { momentos: { ...d.momentos, [r.momento]: { notas: r.notas, texto: r.texto, as: r.data === hoje ? horaAgora() : '' } } } : {}) });
     const cedo = r.momento === 'noite' && r.data === hoje && Regras.manhaDoDia(estado, Regras.somar(hoje, 1));
     folha.close(); avisar('Registro guardado.' + (r.emCasa === 'fora' ? ' O que só dá para fazer em casa não conta hoje à noite nem amanhã cedo.' : r.emCasa === 'volto' ? ' O que só dá para fazer em casa não conta hoje à noite.' : '') + (cedo && !cedo.fora ? ` Amanhã você levanta às ${cedo.acorda}.` : ''));
+  } else if (qual === 'nome-pdf') {
+    lerFolha(); const nome = rascunho.nome.replace(/\s+/g, ' '); if (!nome) return;
+    gravar({ ...estado.ajustes, id: 'ajustes', tipo: 'ajustes', nome }); rascunho = { ...rascunho, pedeNome: false }; montarPdf();
   } else if (qual === 'salvar-pensamento') {
     lerFolha(); const { id, data, pensamento, alternativa } = rascunho; guardarRascunho(id); folha.close(); avisar('Pensamento guardado. Fica em Nível, no Diário.', gravar({ ...doDiario(data), pensamento, alternativa }));
   } else if (qual === 'salvar') {
